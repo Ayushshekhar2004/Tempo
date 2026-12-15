@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630">
+<rect width="1200" height="630" fill="#11362e"/>
+<defs><pattern id="grid" width="160" height="160" patternUnits="userSpaceOnUse"><path fill="#1c473b" d="M0 0h80v80H0zM80 80h80v80H80z"/></pattern></defs>
+<path fill="url(#grid)" d="M720 0H1200V630H720Z"/>
+<circle cx="955" cy="306" r="202" fill="#ffb372"/>
+<g transform="translate(655 12) scale(1.19)"><g transform="translate(36 5)"><g stroke="#112d28" stroke-width="6" stroke-linejoin="round" fill="#fff4d8">
+        <path fill="#d9bb8d" d="M184 137Q276 89 327 209Q355 265 330 352H239Z" />
+        <path d="M234 130L283 109L272 144Q341 200 307 361H137Q141 313 205 266L224 236Q192 256 163 245L132 269Q116 278 99 258L90 242L149 159L148 106L187 132L208 91Z" />
+        <path
+          fill="#d9bb8d"
+          stroke="none"
+          d="M146 353Q168 326 231 289Q273 259 261 206Q306 276 289 353Z"
+        />
+        <path
+          fill="none"
+          stroke-linecap="round"
+          d="M224 236Q245 217 240 196M157 179L179 172M114 240L119 233M102 256L131 246"
+        />
+        <circle cx="168" cy="179" r="4" fill="#112d28" />
+        <rect x="128" y="351" width="191" height="22" rx="11" />
+        <path d="M135 373H312L332 399H114Z" />
+        <rect x="106" y="394" width="234" height="20" rx="7" />
+      </g>
+    </g></g>
+<g font-family="Arial, sans-serif" fill="#fff4d8">
+<text x="72" y="109" font-weight="bold" font-size="43">Tempo</text>
+<text x="72" y="264" font-size="76" font-weight="bold" letter-spacing="-3">Turn your mistakes</text>
+<text x="72" y="353" font-size="76" font-weight="bold" letter-spacing="-3" fill="#ffb372">into practice.</text>
+<text x="75" y="446" font-size="30">Review your games. Spot patterns.</text>
+<text x="75" y="487" font-size="30">Solve puzzles from your own positions.</text>
+<text x="75" y="572" font-size="19" font-weight="bold" letter-spacing="3" fill="#abccba">LOCAL CHESS COACH  /  BETA</text></g></svg>

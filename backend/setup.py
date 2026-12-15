@@ -1,0 +1,153 @@
+"""Device-aware setup and optional engine installation."""
+import hashlib
+import os
+import platform
+import shutil
+import sys
+import tarfile
+import tempfile
+import zipfile
+from pathlib import Path
+from threading import Lock
+from typing import Literal
+
+import chess.engine
+import httpx
+from fastapi import HTTPException
+from pydantic import BaseModel
+from sqlalchemy.orm import Session, Mapped, mapped_column
+
+from .archive import Base
+from .paths import HOME
+
+ASSETS = {
+    "darwin": ("stockfish-macos-universal.tar.gz",
+               "a1f0e3bcc5a6927a11fe6fc8e54a779754645f3c2bae2cf13420fd1957adaa77"),
+    "win32": ("stockfish-windows-x86-64-universal.zip",
+              "3c8bf1f9ea66a09350a40df4f632288285ac206d99f33ab5842c408fc30b48a7"),
+}
+MODELS = ("qwen3:1.7b", "qwen3:4b-instruct")
+
+
+class Preference(Base):
+    __tablename__ = "preferences"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    model: Mapped[str]
+    auto: Mapped[bool]
+
+
+class Options(BaseModel):
+    model: Literal["off", "qwen3:1.7b", "qwen3:4b-instruct"]
+    auto: bool = False
+
+
+def memory():
+    try:
+        if sys.platform == "win32":
+            import ctypes
+            stats = (ctypes.c_uint64 * 8)()
+            stats[0] = ctypes.sizeof(stats)
+            if not ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(stats)):
+                return 0
+            size = stats[1]
+        else:
+            size = os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES")
+        return round(size / 2**30)
+    except (OSError, ValueError, AttributeError):
+        return 0
+
+
+def recommended(gb):
+    return MODELS[1] if gb >= 8 else MODELS[0] if gb >= 6 else "off"
+
+
+def unpack(source, folder, system):
+    if system == "darwin":
+        with tarfile.open(source) as archive:
+            with archive.extractfile("stockfish/stockfish-macos-universal") as src:
+                binary = src.read()
+            license_text = archive.extractfile("stockfish/Copying.txt").read()
+    else:
+        with zipfile.ZipFile(source) as archive:
+            binary = archive.read(next(n for n in archive.namelist()
+                if Path(n).name.lower().startswith("stockfish") and n.lower().endswith(".exe")))
+            license_text = archive.read(next(n for n in archive.namelist() if n.lower().endswith("copying.txt")))
+    target = folder / ("stockfish.exe" if system == "win32" else "stockfish")
+    (folder / "Copying.txt").write_bytes(license_text)
+    target.write_bytes(binary)
+    target.chmod(0o755)
+    return target
+
+
+def install_engine():
+    name, digest = ASSETS[sys.platform]
+    dest = HOME / "engines"
+    dest.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=dest) as folder:
+        tmp = Path(folder)
+        source = tmp / "archive"
+        url = "https://github.com/official-stockfish/Stockfish/releases/download/sf_19/" + name
+        with httpx.stream("GET", url, timeout=90, follow_redirects=True) as response, source.open("wb") as out:
+            response.raise_for_status()
+            for block in response.iter_bytes():
+                out.write(block)
+        with source.open("rb") as f:
+            if hashlib.file_digest(f, "sha256").hexdigest() != digest:
+                raise ValueError("Engine checksum mismatch")
+        binary = unpack(source, tmp, sys.platform)
+        with chess.engine.SimpleEngine.popen_uci(str(binary), timeout=10) as proc:
+            proc.ping()
+        shutil.copyfile(tmp / "Copying.txt", dest / "Stockfish-LICENSE.txt")
+        os.replace(binary, dest / binary.name)
+
+
+def register_setup(app, db):
+    from .analysis import executable
+    from .coach import MODEL, Explanation
+    lock = Lock()
+    gb = memory()
+    runtime = app.state.ollama
+    supported = sys.platform == "darwin" or (sys.platform == "win32" and platform.machine().lower() in ("amd64","x86_64"))
+
+    def preferences():
+        with Session(db) as s:
+            row = s.get(Preference, 1)
+            if row:
+                return Options(model=row.model, auto=row.auto)
+        # Keep the pre-release workspace's locally installed model available.
+        return Options(model=MODEL, auto=True) if runtime.local else Options(model="off")
+
+    app.state.preferences = preferences
+
+    @app.get("/api/setup")
+    def setup():
+        return dict(system="macOS" if sys.platform == "darwin" else platform.system(), arch=platform.machine(), ram=gb,
+                    recommended=recommended(gb), engine=bool(executable()), supported=supported,
+                    settings=preferences(), managed=runtime.local)
+
+    @app.put("/api/setup")
+    def save(options: Options):
+        with Session(db) as s, s.begin():
+            s.merge(Preference(id=1, model=options.model, auto=options.auto and options.model != "off"))
+        return setup()
+
+    @app.post("/api/setup/engine")
+    def install():
+        if not supported:
+            raise HTTPException(400, "Install Stockfish manually for this platform.")
+        if not lock.acquire(blocking=False):
+            raise HTTPException(409, "Another installation is running.")
+        try:
+            if not executable():
+                install_engine()
+            return setup()
+        except Exception as exc:
+            raise HTTPException(502, "Could not install or verify Stockfish. Check your connection and retry.") from exc
+        finally:
+            lock.release()
+
+    @app.delete("/api/setup/explanations")
+    def clear():
+        with Session(db) as s, s.begin():
+            s.query(Explanation).delete()
+        return {"ok": True}
