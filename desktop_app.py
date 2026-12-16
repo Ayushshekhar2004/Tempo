@@ -46,8 +46,15 @@ def run():
                 for path in re.findall(rb'(?:href|src)="(/[^"]+)"', page):
                     assert read(path.decode())
                 assert len(book()) > 3000
+                setup = json.loads(read("/api/setup"))
+                assert setup["aiSupported"] and setup["runtimeBytes"] > 0
+                assert {"qwen3:1.7b", "qwen3:4b-instruct"} <= setup["modelBytes"].keys()
+                assert json.loads(read("/api/setup/ai"))["status"] == "idle"
+                if sys.platform == "linux":
+                    import zstandard
+                    zstandard.ZstdDecompressor()
                 has_profile = bool(json.loads(read("/api/profile")))
-                report = dict(frontend=True, openings=len(book()), stockfish=bool(executable()),
+                report = dict(frontend=True, ai_setup=True, openings=len(book()), stockfish=bool(executable()),
                               profile=has_profile)
                 if executable():
                     import chess.engine

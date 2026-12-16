@@ -42,7 +42,7 @@ Wait for the ready message, then select **Save and return** or **Continue to pro
 
 Tempo prefers its own installed runtime and otherwise checks for an existing Ollama service at 127.0.0.1 port 11434. If you already use the standalone app, start it before setup to avoid a second installation. Keep that service running while using coaching. A private runtime starts on demand with cloud features disabled and stops when Tempo quits.
 
-For the published 0.10 beta only, install [Ollama](https://ollama.com/download) separately and run `ollama pull qwen3:4b-instruct` or `ollama pull qwen3:1.7b` before selecting the matching model.
+For the older 0.10 beta only, install [Ollama](https://ollama.com/download) separately and run `ollama pull qwen3:4b-instruct` or `ollama pull qwen3:1.7b` before selecting the matching model.
 
 ## Automatic move explanations
 

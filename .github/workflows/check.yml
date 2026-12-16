@@ -62,7 +62,7 @@ jobs:
           /opt/tempo-chess/Tempo --check
           timeout 90s xvfb-run -a /opt/tempo-chess/Tempo --test-window
           sudo apt-get remove -y tempo-chess
-      - run: python -c "import os,json,pathlib; report=json.loads((pathlib.Path(os.environ['TEMPO_HOME'])/'data/desktop-check.json').read_text()); assert report['frontend'] and report['stockfish'] and not report['profile']"
+      - run: python -c "import os,json,pathlib; report=json.loads((pathlib.Path(os.environ['TEMPO_HOME'])/'data/desktop-check.json').read_text()); assert report['ai_setup'] and report['frontend'] and report['stockfish'] and not report['profile']"
       - run: python desktop/source.py
       - if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
         shell: bash
@@ -81,11 +81,12 @@ jobs:
           path: downloads/
           if-no-files-found: error
   publish:
-    if: github.event_name == 'push' && github.ref == 'refs/tags/v0.10.0-beta.1' && github.repository == 'Ayushshekhar2004/Tempo'
+    if: github.event_name == 'push' && github.ref == 'refs/tags/v0.11.0-beta.1' && github.repository == 'Ayushshekhar2004/Tempo'
     needs: desktop
     runs-on: ubuntu-24.04
     permissions:
       contents: write
+      id-token: write
     steps:
       - uses: actions/checkout@v4
         with:
@@ -95,15 +96,26 @@ jobs:
           pattern: installer-*
           merge-multiple: true
           path: downloads
-      - name: Publish verified beta downloads
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      - name: Sign and verify Ubuntu package and release checksums
         run: |
           cd downloads
           for file in Tempo-Windows-x64.exe Tempo-macOS-arm64.pkg Tempo-Linux-amd64.deb Tempo-source-{Windows,macOS,Linux}.zip; do
             test -s "$file"
           done
           sha256sum Tempo-* > SHA256SUMS
+          for file in Tempo-Linux-amd64.deb SHA256SUMS; do
+            cosign sign-blob --yes --bundle "$file.sigstore.json" "$file"
+            cosign verify-blob --bundle "$file.sigstore.json" \
+              --certificate-identity "https://github.com/$GITHUB_WORKFLOW_REF" \
+              --certificate-oidc-issuer https://token.actions.githubusercontent.com "$file"
+          done
+          sha256sum --check SHA256SUMS
+      - name: Publish verified beta downloads
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd downloads
           gh release create "$GITHUB_REF_NAME" --verify-tag --prerelease --draft \
-            --title "Tempo 0.10 beta 1" --notes-file ../docs/BETA.md Tempo-* SHA256SUMS
+            --title "Tempo 0.11 beta 1" --notes-file ../docs/BETA.md Tempo-* SHA256SUMS SHA256SUMS.sigstore.json
           gh release edit "$GITHUB_REF_NAME" --draft=false --prerelease

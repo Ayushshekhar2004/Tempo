@@ -1,19 +1,38 @@
-## Install Tempo
+## Tempo 0.11 beta 1
 
-Download one installer from **Assets** below. You don’t need to install Python or Node.js. No terminal commands are required for game review.
+Set up optional AI coaching inside Tempo. No terminal, Python, Node.js or separate Ollama installer is required.
 
-| Computer | File | Start |
+### Choose one installer under Assets
+
+| Computer | File | How to install |
 | --- | --- | --- |
-| Windows 11 x64 | Tempo-Windows-x64.exe | Run the installer and open Tempo Chess from Start. Requires Microsoft Edge WebView2. |
-| Apple silicon Mac | Tempo-macOS-arm64.pkg | Open the package, follow the prompts and launch Tempo in Applications. |
-| Ubuntu 24.04 x64 desktop | Tempo-Linux-amd64.deb | Open with App Center and choose Install. Launch Tempo Chess. |
+| Windows 11 x64 | **Tempo-Windows-x64.exe** | Run the installer and open Tempo Chess from Start. Requires Microsoft Edge WebView2. |
+| Apple silicon Mac | **Tempo-macOS-arm64.pkg** | Open the package and launch Tempo in Applications. |
+| Ubuntu 24.04 x64 desktop | **Tempo-Linux-amd64.deb** | Open with App Center, choose Install and launch Tempo Chess. |
 
-**Unsigned beta.** Windows or macOS may warn or block installation. The Mac package is not notarized. If installation is blocked, keep your security settings in place. Intel Macs, ARM Windows and other Linux distributions are untested.
+Upgrading from the 0.10 installer? Quit Tempo, back up your data and install the new version over it. Your profile, reviews and puzzles stay in the same local data folder. Portable and source installations use separate workspaces.
 
-1. Choose **Install Stockfish 19** while connected to the internet. Leave AI off for the simplest setup.
-2. Enter your public Chess.com username and sync completed games. No password is required.
-3. Open a game and select a move for review. Insights remembers your chosen range. Generate puzzles from reviewed games in Training.
+**Windows and Mac security warnings** may appear. The Windows executable and Mac installer lack publisher signatures. The Mac package is also unnotarized. Keep your security settings in place if installation is blocked. Intel Macs, ARM Windows and other Linux distributions are untested.
 
-Optional AI explanations require a separate local Ollama installation and Qwen download. Existing portable workspaces are separate. Installed versions keep your games locally after uninstall. Back up your data before upgrading.
+### Get started
 
-Each platform has a matching source ZIP with third-party notices and python-chess source. SHA256SUMS lists file digests. Tempo is independent of Chess.com and intended for post-game review only.
+1. Install Stockfish 19 from setup to analyze completed games and generate puzzles.
+2. For AI explanations, choose **Set up Qwen3** in setup or Game History → Settings. Tempo recommends a model based on RAM, reuses a running local Ollama service or downloads a private copy, and shows download progress. Allow about 1.4–4.5 GB of downloads and extra disk space for installation. You can cancel setup or leave AI off.
+3. Wait for the ready message and choose **Continue to profile** or **Save and return**. Automatic move explanations are optional.
+4. Sync with your public Chess.com username, open a completed game and select a move. No Chess.com password is required.
+
+### Optional verification
+
+Each platform has a corresponding source ZIP. SHA256SUMS covers the installers and source archives. The release workflow signs the checksum file and the Ubuntu package with Sigstore. The .sigstore.json files are detached signatures for manual verification. Ubuntu App Center does not verify these bundles automatically.
+
+With Cosign 3, download the Ubuntu installer and its matching signature into one folder and run
+
+```sh
+cosign verify-blob --bundle Tempo-Linux-amd64.deb.sigstore.json \
+  --certificate-identity https://github.com/Ayushshekhar2004/Tempo/.github/workflows/check.yml@refs/tags/v0.11.0-beta.1 \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com Tempo-Linux-amd64.deb
+```
+
+To verify the checksum file, substitute SHA256SUMS for Tempo-Linux-amd64.deb in both places. Compare your download’s SHA-256 with the verified file.
+
+Tempo is independent of Chess.com. Use only for post-game review.
