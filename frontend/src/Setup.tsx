@@ -1,3 +1,4 @@
+import { apiFetch } from "./session";
 import { createContext, useEffect, useState } from "react";
 import { CheckCircle2, Cpu, CloudDownload, ShieldCheck } from "lucide-react";
 import { Artwork } from "./Artwork";
@@ -11,6 +12,7 @@ export type Device = {
   supported: boolean;
   settings: { model: string; auto: boolean };
   managed: boolean;
+  external: boolean;
   aiSupported: boolean;
   runtimeBytes: number;
   modelBytes: Record<string, number>;
@@ -51,7 +53,7 @@ export function Setup({
     let closed = false;
     const timer = window.setTimeout(async () => {
       try {
-        const response = await fetch("/api/setup/ai");
+        const response = await apiFetch("/api/setup/ai");
         if (!response.ok) throw Error();
         const current: Install = await response.json();
         if (closed) return;
@@ -72,7 +74,7 @@ export function Setup({
     working("ai");
     notify("");
     try {
-      const r = await fetch("/api/setup/ai" + (cancel ? "" : "?model=" + encodeURIComponent(target)),
+      const r = await apiFetch("/api/setup/ai" + (cancel ? "" : "?model=" + encodeURIComponent(target)),
         { method: cancel ? "DELETE" : "POST" });
       const data = await r.json();
       if (!r.ok) throw Error(data.detail || "AI setup unavailable.");
@@ -90,7 +92,7 @@ export function Setup({
     working(action);
     notify("");
     try {
-      const r = await fetch(
+      const r = await apiFetch(
         "/api/setup" + action,
         action
           ? { method: action === "/engine" ? "POST" : "DELETE" }
@@ -158,7 +160,7 @@ export function Setup({
                     : "Install Stockfish 19"}
                 </button>
               ) : (
-                <p>Install Stockfish on your PATH, then restart Tempo.</p>
+                <p>Set STOCKFISH_PATH to a trusted absolute path and restart.</p>
               ))}
           </div>
           <label className="block font-semibold">
@@ -203,11 +205,11 @@ export function Setup({
                     {target === device.recommended ? "Recommended for this computer" : "Selected model"} · {names[target]}
                   </p>
                   <p>
-                    {device.managed ? "Uses Tempo’s local Ollama." : device.aiSupported
-                      ? "Uses a running Ollama server or installs a private copy for Tempo."
-                      : "Start Ollama on this computer first."}{" "}
+                    {device.external ? "Uses your external Ollama server." : device.managed ? "Uses Tempo’s local Ollama." : device.aiSupported
+                      ? "Installs a private copy of Ollama for Tempo."
+                      : "External Ollama requires explicit opt-in. See the setup guide."}{" "}
                     Existing models are reused. Allow about {((device.modelBytes[target] +
-                      (device.managed || !device.aiSupported ? 0 : device.runtimeBytes)) / 1e9).toFixed(1)} GB
+                      (device.managed || device.external || !device.aiSupported ? 0 : device.runtimeBytes)) / 1e9).toFixed(1)} GB
                     for a full download.
                   </p>
                   <button disabled={locked || !job}
@@ -273,7 +275,7 @@ export function Setup({
               )}
             </div>
           )}
-          <p className="text-xs text-[#526860]">Tempo 0.11 beta · GPL-3.0-or-later · No warranty</p>
+          <p className="text-xs text-[#526860]">Tempo 0.12 beta · GPL-3.0-or-later · No warranty</p>
           {notice && <p role="status">{notice}</p>}
           <button
             className="w-full bg-[#185741] text-white py-3 rounded-xl font-semibold"

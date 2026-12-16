@@ -1,5 +1,7 @@
 """Chess.com public archive client and SQLite persistence."""
 import re
+import json
+from .limits import chunks, MiB, SizeLimit
 from datetime import UTC, datetime
 from threading import Lock
 
@@ -32,16 +34,22 @@ class Archive(Base):
 
 def fetch(client, path, key):
     try:
-        response = client.get(path)
-        if response.status_code == 404:
-            raise HTTPException(404, "Archive not found. Check your Chess.com username.")
-        if response.status_code == 429:
-            raise HTTPException(429, "Chess.com has limited requests. Try again later.")
-        response.raise_for_status()
-        items = response.json()[key]
+        limit = MiB if key == "archives" else 64 * MiB
+        with client.stream("GET", path, headers={"Accept-Encoding": "identity"}) as response:
+            if response.status_code == 404:
+                raise HTTPException(404, "Archive not found. Check your Chess.com username.")
+            if response.status_code == 429:
+                raise HTTPException(429, "Chess.com has limited requests. Try again later.")
+            response.raise_for_status()
+            content = bytearray()
+            for block in chunks(response, limit):
+                content.extend(block)
+        items = json.loads(content)[key]
         if not isinstance(items, list):
             raise ValueError()
         return items
+    except SizeLimit as exc:
+        raise HTTPException(502, "Archive too large or unexpectedly compressed.") from exc
     except (httpx.HTTPError, ValueError, KeyError, TypeError) as exc:
         raise HTTPException(502, "Could not read Chess.com. Check your connection and retry.") from exc
 

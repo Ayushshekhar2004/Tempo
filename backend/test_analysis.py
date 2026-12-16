@@ -4,7 +4,7 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 import chess
-from fastapi.testclient import TestClient
+from backend.test_client import TestClient
 
 from backend.analysis import advantage, executable, grade, position
 from backend.main import create_app

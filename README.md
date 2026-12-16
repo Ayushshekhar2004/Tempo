@@ -33,6 +33,7 @@ py -3.12 -m venv .venv
 **Both platforms**
 
 ```sh
+python -m pip install --upgrade pip==26.3
 python -m pip install -r backend/requirements.txt
 npm --prefix frontend ci
 npm --prefix frontend run build
@@ -47,7 +48,7 @@ Tempo opens in your browser on a temporary loopback port. Stop the server with C
 2. Enter your public username and sync games. No password is needed. Start with a single standard game. Select a move to review it and compare the suggested continuation.
 3. Review several games and check **Insights** for patterns across games. Click an example to see what the engine found.
 4. Open **Training** and choose **Generate**. Tempo checks candidate positions a second time. Some games produce no puzzles. Generation runs on demand and shares the engine with reviews.
-5. In 0.11, click **Set up Qwen3** in settings to install optional local coaching, then save. Tempo checks for a running Ollama service first. If needed, Tempo installs Ollama and downloads the model automatically after you click. The older 0.10 beta requires manual setup. See [local AI setup](docs/GUIDE.md#runtime).
+5. In 0.12, click **Set up Qwen3** in settings to install optional local coaching, then save. Tempo defaults to private Ollama and requires explicit opt-in to use an external server. If needed, Tempo installs Ollama and downloads the model automatically after you click. The older 0.10 beta requires manual setup. See [local AI setup](docs/GUIDE.md#runtime).
 
 ## How it works
 

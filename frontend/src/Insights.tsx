@@ -1,3 +1,4 @@
+import { apiFetch } from "./session";
 import { Coach } from "./Coach";
 import { useEffect, useState } from "react";
 import { ArrowLeft, ArrowUpRight } from "lucide-react";
@@ -38,7 +39,7 @@ type Stats = {
 };
 
 async function api(path: string, post = false) {
-  const response = await fetch("/api/" + path, {
+  const response = await apiFetch("/api/" + path, {
     method: post ? "POST" : "GET",
   });
   const data = await response.json();

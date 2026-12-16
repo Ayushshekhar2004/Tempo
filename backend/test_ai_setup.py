@@ -7,7 +7,7 @@ import unittest
 from unittest.mock import patch
 
 import httpx
-from fastapi.testclient import TestClient
+from backend.test_client import TestClient
 
 from . import ai_setup
 from .coach import Ollama
@@ -53,6 +53,7 @@ class AiTests(unittest.IsolatedAsyncioTestCase):
 
         runtime = Ollama()
         runtime.local = False
+        runtime.external = True
         setup = ai_setup.AISetup(runtime)
         real = httpx.AsyncClient
         def client(**kwargs):

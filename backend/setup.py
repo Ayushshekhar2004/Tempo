@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session, Mapped, mapped_column
 
 from .archive import Base
 from .paths import HOME
+from .limits import MiB, SizeLimit, chunks
 
 ASSETS = {
     "linux": ("stockfish-linux-x86-64-universal.tar.gz",
@@ -67,13 +68,17 @@ def unpack(source, folder, system):
     if system in ("darwin", "linux"):
         with tarfile.open(source) as archive:
             with archive.extractfile("stockfish/" + ASSETS[system][0].removesuffix(".tar.gz")) as src:
-                binary = src.read()
-            license_text = archive.extractfile("stockfish/Copying.txt").read()
+                binary = src.read(256 * MiB + 1)
+            license_text = archive.extractfile("stockfish/Copying.txt").read(MiB + 1)
     else:
         with zipfile.ZipFile(source) as archive:
+            if sum(item.file_size for item in archive.infolist()) > 512 * MiB:
+                raise SizeLimit("Engine archive is too large.")
             binary = archive.read(next(n for n in archive.namelist()
                 if Path(n).name.lower().startswith("stockfish") and n.lower().endswith(".exe")))
             license_text = archive.read(next(n for n in archive.namelist() if n.lower().endswith("copying.txt")))
+    if len(binary) > 256 * MiB or len(license_text) > MiB:
+        raise SizeLimit("Engine files are too large.")
     target = folder / ("stockfish.exe" if system == "win32" else "stockfish")
     (folder / "Copying.txt").write_bytes(license_text)
     target.write_bytes(binary)
@@ -85,13 +90,15 @@ def install_engine():
     name, digest = ASSETS[sys.platform]
     dest = HOME / "engines"
     dest.mkdir(parents=True, exist_ok=True)
+    if shutil.disk_usage(dest).free < 640 * MiB:
+        raise HTTPException(507, "Free at least 640 MB for Stockfish setup.")
     with tempfile.TemporaryDirectory(dir=dest) as folder:
         tmp = Path(folder)
         source = tmp / "archive"
         url = "https://github.com/official-stockfish/Stockfish/releases/download/sf_19/" + name
-        with httpx.stream("GET", url, timeout=90, follow_redirects=True) as response, source.open("wb") as out:
+        with httpx.stream("GET", url, headers={"Accept-Encoding": "identity"}, timeout=90, follow_redirects=True) as response, source.open("wb") as out:
             response.raise_for_status()
-            for block in response.iter_bytes():
+            for block in chunks(response, 256 * MiB):
                 out.write(block)
         with source.open("rb") as f:
             if hashlib.file_digest(f, "sha256").hexdigest() != digest:
@@ -128,7 +135,7 @@ def register_setup(app, db):
     def setup():
         return dict(system="macOS" if sys.platform == "darwin" else platform.system(), arch=platform.machine(), ram=gb,
                     recommended=recommended(gb), engine=bool(executable()), supported=supported,
-                    settings=preferences(), managed=runtime.local, aiSupported=ai_setup.supported(),
+                    settings=preferences(), managed=runtime.local, external=runtime.external, aiSupported=ai_setup.supported(),
                     runtimeBytes=ai_setup.ARCHIVES.get(sys.platform, ("", 0))[1],
                     modelBytes=ai_setup.MODELS)
 
@@ -148,6 +155,8 @@ def register_setup(app, db):
             if not executable():
                 install_engine()
             return setup()
+        except HTTPException:
+            raise
         except Exception as exc:
             raise HTTPException(502, "Could not install or verify Stockfish. Check your connection and retry.") from exc
         finally:

@@ -1,3 +1,4 @@
+import { apiFetch } from "./session";
 import { useState, useEffect, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
 import { ArrowRight, UserRound, HardDrive } from "lucide-react";
@@ -18,7 +19,7 @@ function App() {
     setBusy(true);
     setError("");
     try {
-      const res = await fetch(
+      const res = await apiFetch(
         "/api/profile",
         value
           ? {
@@ -31,7 +32,7 @@ function App() {
       if (!res.ok) throw Error();
       const username = (await res.json())?.username ?? "";
       if (!value) {
-        const response = await fetch("/api/setup");
+        const response = await apiFetch("/api/setup");
         if (!response.ok) throw Error();
         setDevice(await response.json());
         configure(!username);

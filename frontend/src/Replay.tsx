@@ -1,3 +1,4 @@
+import { apiFetch } from "./session";
 import { Coach, AutoExplanation } from "./Coach";
 import { useState, useEffect, useRef } from "react";
 import { Chessboard } from "react-chessboard";
@@ -37,7 +38,7 @@ export function Replay({
       setError("Only standard chess games support replay.");
       return;
     }
-    fetch("/api/replay?url=" + encodeURIComponent(game.url), {
+    apiFetch("/api/replay?url=" + encodeURIComponent(game.url), {
       signal: controller.signal,
     })
       .then(async (r) => {

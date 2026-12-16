@@ -3,7 +3,6 @@ import io
 import logging
 import math
 import os
-import shutil
 from .paths import HOME
 from threading import Lock
 
@@ -37,7 +36,12 @@ class Review(Base):
 def executable():
     name = "stockfish.exe" if os.name == "nt" else "stockfish"
     local = HOME / "engines" / name
-    return os.getenv("STOCKFISH_PATH") or (str(local) if local.is_file() else shutil.which(name))
+    if local.is_file() and not local.is_symlink():
+        return str(local)
+    custom = os.getenv("STOCKFISH_PATH")
+    if custom and os.path.isabs(custom) and os.path.isfile(custom):
+        return custom
+    return None
 
 
 def advantage(score):

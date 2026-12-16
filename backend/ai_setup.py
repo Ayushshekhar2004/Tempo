@@ -46,8 +46,11 @@ def executable(system):
 
 
 def extract(source, folder, system):
+    maximum = min(8 * 1024**3, shutil.disk_usage(folder).free - 128 * 1024**2)
     if system == "win32":
         with zipfile.ZipFile(source) as archive:
+            if sum(i.file_size for i in archive.infolist()) > maximum:
+                raise SetupError("Insufficient space or oversized runtime.")
             for item in archive.infolist():
                 if not (folder / item.filename).resolve().is_relative_to(folder.resolve()):
                     raise SetupError("Invalid Ollama archive path.")
@@ -59,7 +62,13 @@ def extract(source, folder, system):
                 import zstandard
                 stream = stack.enter_context(zstandard.ZstdDecompressor().stream_reader(stream))
             archive = stack.enter_context(tarfile.open(fileobj=stream, mode="r|*"))
-            archive.extractall(folder, filter="data")
+            def bounded(member, destination):
+                nonlocal maximum
+                maximum -= member.size
+                if maximum < 0:
+                    raise SetupError("Insufficient space or oversized runtime.")
+                return tarfile.data_filter(member, destination)
+            archive.extractall(folder, filter=bounded)
     binary = folder / executable(system)
     if not binary.is_file() or binary.is_symlink():
         raise SetupError("The downloaded Ollama runtime is incomplete.")
@@ -74,7 +83,9 @@ async def download(url, source, size, expected, progress):
         with source.open("wb") as out:
             for attempt in range(3):
                 offset = out.tell()
-                headers = {"Range": f"bytes={offset}-"} if offset else {}
+                headers = {"Accept-Encoding": "identity"}
+                if offset:
+                    headers["Range"] = f"bytes={offset}-"
                 try:
                     async with client.stream("GET", url, headers=headers) as response:
                         if response.status_code in (408, 429, 500, 502, 503, 504) and attempt < 2:
@@ -82,6 +93,8 @@ async def download(url, source, size, expected, progress):
                             await asyncio.sleep(3 * (attempt + 1))
                             continue
                         response.raise_for_status()
+                        if response.headers.get("content-encoding", "identity").lower() != "identity":
+                            raise SetupError("Unexpected runtime compression.")
                         if response.status_code == 206:
                             if not response.headers.get("content-range", "").startswith(f"bytes {offset}-"):
                                 raise SetupError("Invalid download range. Please retry.")
@@ -214,16 +227,12 @@ class AISetup:
     async def prepare(self, model):
         runtime = self.runtime
         self.progress("Checking local Ollama")
-        if not runtime.local:
-            async with httpx.AsyncClient(base_url="http://" + runtime.host, trust_env=False) as client:
-                try:
-                    await tags(client)
-                except httpx.ConnectError:
-                    if supported():
-                        required = MODELS[model] + (1_000_000_000 if sys.platform == "darwin" else 8_000_000_000)
-                        if shutil.disk_usage(HOME).free < required:
-                            raise SetupError(f"Free at least {required / 1e9:.1f} GB and retry.")
-                    await install(runtime, self.progress)
+        if not runtime.local and not runtime.external:
+            if supported():
+                required = MODELS[model] + (1_000_000_000 if sys.platform == "darwin" else 8_000_000_000)
+                if shutil.disk_usage(HOME).free < required:
+                    raise SetupError(f"Free at least {required / 1e9:.1f} GB and retry.")
+            await install(runtime, self.progress)
         self.progress("Starting Ollama")
         runtime.start()
         async with httpx.AsyncClient(base_url="http://" + runtime.host, trust_env=False, timeout=120) as client:

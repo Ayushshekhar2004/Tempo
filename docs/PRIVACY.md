@@ -5,7 +5,8 @@ The local workspace holds the active profile, game archives including opponent n
 - Sync sends the requested public username to Chess.com and downloads completed games. Tempo never needs a Chess.com password.
 - Installing Stockfish contacts GitHub and its download infrastructure. Tempo checks the pinned SHA-256 digest before installing the engine.
 - Optional coaching sends position details, statistics and your questions to local Ollama. Setup can download the private runtime from GitHub and model files through Ollama’s registry. It sends the selected model name without game data. Ollama is separate software with its own settings and logs.
-- The local server has no account authentication. Use a trusted computer and keep it bound to loopback. Avoid publishing logs, screenshots with names, backups or the data directory.
+- A fresh token protects the API on each launch. Open the window through Tempo or its launcher. A copied server address alone will not authorize access. Do not share launch links. This does not protect against malware running under your account.
+- On macOS and Linux, the application restricts its data directory and database to the owner. Windows uses the permissions inherited from your user profile. Use a trusted computer and keep it bound to loopback. Avoid publishing logs, screenshots with names, backups or the data directory.
 
 ## Remove data
 

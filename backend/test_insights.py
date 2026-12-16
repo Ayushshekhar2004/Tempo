@@ -5,7 +5,7 @@ from tempfile import TemporaryDirectory
 from threading import Event
 from unittest.mock import patch
 
-from fastapi.testclient import TestClient
+from backend.test_client import TestClient
 
 from backend.analysis import analyse, executable
 from backend.main import create_app

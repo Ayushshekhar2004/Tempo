@@ -1,3 +1,4 @@
+import { apiFetch } from "./session";
 import { DeviceContext } from "./Setup";
 import { useContext, useEffect, useRef, useState } from "react";
 import { MessagesSquare, Send, Square } from "lucide-react";
@@ -11,7 +12,7 @@ async function streamAnswer(
   signal: AbortSignal,
   onText: (value: string) => void,
 ) {
-  const response = await fetch("/api/coach", {
+  const response = await apiFetch("/api/coach", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),

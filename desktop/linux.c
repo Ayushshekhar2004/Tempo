@@ -1,6 +1,7 @@
 // Use the distribution's WebKit process and GTK libraries outside PyInstaller.
 #include <webkit2/webkit2.h>
 #include <string.h>
+#include <stdio.h>
 
 static int status = 0;
 static gboolean timeout(gpointer unused) {
@@ -54,7 +55,11 @@ int main(int argc, char **argv) {
         g_timeout_add(300, probe, view);
         g_timeout_add_seconds(30, timeout, NULL);
     }
-    webkit_web_view_load_uri(WEBKIT_WEB_VIEW(view), argv[1]);
+    char token[64];
+    if (!fgets(token, sizeof token, stdin)) return 2;
+    char *uri = g_strconcat(argv[1], "/#tempo=", token, NULL);
+    webkit_web_view_load_uri(WEBKIT_WEB_VIEW(view), uri);
+    g_free(uri);
     gtk_widget_show_all(window);
     gtk_main();
     return status;

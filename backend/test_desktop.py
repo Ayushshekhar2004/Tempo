@@ -3,7 +3,7 @@ import sqlite3
 import tempfile
 import unittest
 
-from fastapi.testclient import TestClient
+from backend.test_client import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 

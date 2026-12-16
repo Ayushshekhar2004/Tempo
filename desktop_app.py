@@ -1,4 +1,5 @@
 """Native desktop entry point with a loopback-only local server."""
+import os
 import json
 import logging
 import multiprocessing
@@ -6,7 +7,7 @@ import socket
 import sys
 import threading
 import time
-from urllib.request import build_opener, ProxyHandler
+from urllib.request import build_opener, ProxyHandler, Request
 
 import uvicorn
 from backend.main import app, ROOT
@@ -23,7 +24,7 @@ def run():
         sock.bind(("127.0.0.1", 0))
         url = f"http://127.0.0.1:{sock.getsockname()[1]}"
         config = uvicorn.Config(app, loop="asyncio", http="h11", ws="none",
-                                access_log=False, log_config=None, log_level="warning")
+                                proxy_headers=False, access_log=False, log_config=None, log_level="warning")
         server = uvicorn.Server(config)
         app.state.shutting_down = lambda: server.should_exit
         thread = threading.Thread(target=server.run, kwargs={"sockets": [sock]}, daemon=True)
@@ -38,7 +39,8 @@ def run():
             if "--check" in sys.argv:
                 opener = build_opener(ProxyHandler({}))
                 def read(path):
-                    with opener.open(url + path, timeout=8) as response:
+                    headers = {"Authorization": "Bearer " + app.state.session_token}
+                    with opener.open(Request(url + path, headers=headers), timeout=8) as response:
                         return response.read()
                 import re
                 page = read("/")
@@ -65,7 +67,6 @@ def run():
                     report["puzzles"] = json.loads(read("/api/training"))["total"]
                 (HOME / "data/desktop-check.json").write_text(json.dumps(report))
             elif sys.platform == "linux":
-                import os
                 import subprocess
                 from pathlib import Path
                 env = os.environ.copy()
@@ -77,10 +78,10 @@ def run():
                 command = [str(Path(sys.executable).with_name("tempo-window")), url]
                 if "--test-window" in sys.argv:
                     command.append("--test-window")
-                subprocess.run(command, env=env, check=True)
+                subprocess.run(command, env=env, check=True, input=app.state.session_token, text=True)
             else:
                 import webview
-                webview.create_window("Tempo", url, width=1180, height=830,
+                webview.create_window("Tempo", url + "/#tempo=" + app.state.session_token, width=1180, height=830,
                                       min_size=(820, 630), background_color="#F6F5ED")
                 webview.start(private_mode=True)
         finally:
@@ -92,6 +93,8 @@ def run():
 
 if __name__ == "__main__":
     multiprocessing.freeze_support()
+    if os.name == "posix":
+        os.umask(0o077)
     (HOME / "data").mkdir(parents=True, exist_ok=True)
     logging.basicConfig(filename=HOME / "data/desktop.log", level=logging.WARNING)
     try:

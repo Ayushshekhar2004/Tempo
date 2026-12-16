@@ -71,7 +71,8 @@ class Ollama:
         import sys
         from .ai_setup import executable
         self.binary = HOME / "engines" / "ollama" / executable(sys.platform)
-        self.local = self.binary.is_file()
+        self.local = self.binary.is_file() and not self.binary.is_symlink()
+        self.external = os.getenv("TEMPO_EXTERNAL_OLLAMA") == "1" and not self.local
         self.host = "127.0.0.1:11434"
         self.cpu = False
         if self.local:
@@ -89,6 +90,8 @@ class Ollama:
                 self.process.wait()
 
     def start(self):
+        if not self.local and not self.external:
+            raise ValueError("Set up private Ollama in Tempo settings.")
         if self.local and (self.process is None or self.process.poll() is not None):
             home = HOME / "models" / "runtime"
             home.mkdir(parents=True, exist_ok=True)

@@ -19,6 +19,6 @@ with tempfile.TemporaryDirectory() as temp:
         item["BundleIsRelocatable"] = False
     manifest.write_bytes(plistlib.dumps(items))
     subprocess.run(["pkgbuild", "--root", str(stage), "--component-plist", str(manifest),
-                    "--identifier", "local.tempo.chess.beta", "--version", "0.11.0",
+                    "--identifier", "local.tempo.chess.beta", "--version", "0.12.0",
                     "--install-location", "/Applications",
                     str(root/".build/Tempo-macOS-arm64.pkg")], check=True)

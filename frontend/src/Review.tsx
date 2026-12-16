@@ -1,3 +1,4 @@
+import { apiFetch } from "./session";
 import { useState, useEffect } from "react";
 
 type Position = {
@@ -37,7 +38,7 @@ export function useReview(url: string, auto: boolean) {
       timer: number;
     async function check(post: boolean) {
       try {
-        const response = await fetch(
+        const response = await apiFetch(
           "/api/review?url=" + encodeURIComponent(url),
           { method: post ? "POST" : "GET" },
         );

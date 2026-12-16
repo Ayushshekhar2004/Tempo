@@ -1,41 +1,15 @@
 """Prepare a local Windows build and optional dependencies."""
-import hashlib
 import shutil
 import subprocess
 import sys
-import tempfile
-from pathlib import Path
-from urllib.request import urlretrieve
-from zipfile import ZipFile
 
 from transfer import ROOT, DATABASE, copy_database
 
-URL = ("https://github.com/official-stockfish/Stockfish/releases/download/"
-       "sf_19/stockfish-windows-x86-64-universal.zip")
-DIGEST = "3c8bf1f9ea66a09350a40df4f632288285ac206d99f33ab5842c408fc30b48a7"
-
-
 def stockfish():
-    folder = ROOT / "engines"
-    folder.mkdir(exist_ok=True)
-    target = folder / "stockfish.exe"
-    if target.exists():
-        return
-    print("Downloading Stockfish 19 for Windows x64...")
-    with tempfile.TemporaryDirectory(dir=folder) as temp:
-        source = Path(temp) / "engine.zip"
-        urlretrieve(URL, source)
-        with source.open("rb") as f:
-            if hashlib.file_digest(f, "sha256").hexdigest() != DIGEST:
-                raise RuntimeError("Stockfish checksum failed.")
-        with ZipFile(source) as archive:
-            files = [p for p in archive.namelist() if p.lower().endswith(".exe")
-                     and Path(p).name.lower().startswith("stockfish")]
-            if len(files) != 1:
-                raise RuntimeError("Unexpected Stockfish archive.")
-            with archive.open(files[0]) as src, (Path(temp)/"stockfish.exe").open("wb") as out:
-                shutil.copyfileobj(src, out)
-        (Path(temp)/"stockfish.exe").rename(target)
+    sys.path.insert(0, str(ROOT))
+    from backend.setup import install_engine
+    if not (ROOT / "engines/stockfish.exe").exists():
+        install_engine()
 
 
 if __name__ == "__main__":

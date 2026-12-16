@@ -1,3 +1,4 @@
+import { apiFetch } from "./session";
 import { useState, useEffect, useMemo } from "react";
 import { Chess, type Square } from "chess.js";
 import { Chessboard } from "react-chessboard";
@@ -57,7 +58,7 @@ const dateLabel = (day: string) =>
     month: "short",
   });
 async function request(path: string, body?: object) {
-  const res = await fetch(
+  const res = await apiFetch(
     "/api/training" + path,
     body
       ? {

@@ -1,7 +1,7 @@
 [Setup]
 AppId=TempoChessDesktopBeta
 AppName=Tempo Chess
-AppVersion=0.11.0
+AppVersion=0.12.0
 DefaultDirName={localappdata}\Programs\TempoChess
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible

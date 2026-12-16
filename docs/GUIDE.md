@@ -8,7 +8,7 @@ Run `cd frontend && node verify.mjs` using Node 24 to check local standard games
 
 Open Replay and select **Analyze with Stockfish**. Review one completed standard game at a time. Leave the server running until the review finishes. You can return to History during analysis. Reopen the game to see progress or the cached SQLite result. Unfinished work restarts on request after a server restart.
 
-Install Stockfish 19 from setup. For a manual installation, download [Stockfish](https://stockfishchess.org/download/) for your platform. Put the executable at `engines/stockfish` on macOS or `engines/stockfish.exe` on Windows. Alternatively set STOCKFISH_PATH to the executable or put it on PATH. Keep the engine folder and SQLite files out of Git. Run `python -m unittest discover -v` with the project virtual environment activated.
+Install Stockfish 19 from setup. For a manual installation, download [Stockfish](https://stockfishchess.org/download/) for your platform. Put the executable at `engines/stockfish` on macOS or `engines/stockfish.exe` on Windows. Alternatively set STOCKFISH_PATH to the trusted executable’s absolute path. Keep the engine folder and SQLite files out of Git. Run `python -m unittest discover -v` with the project virtual environment activated.
 
 - The evaluation is from White's perspective. Positive favors White. M denotes mate. The white portion of the bar tracks White's advantage and flips with the board.
 - The blue arrow and line show the best continuation from the displayed position, including after resignation when legal moves remain. Select **Best was** to return to the position before a move. Select the blunder count to cycle through both players' blunders.
@@ -34,13 +34,13 @@ The Insights coach receives aggregate statistics, recurring patterns and phase p
 
 ### Runtime
 
-In Tempo 0.11, choose **Set up Qwen3** from the setup screen or settings. Tempo recommends 4B Instruct with at least 8 GB of system RAM, 1.7B with 6–7 GB and Off for smaller or unknown memory sizes. These estimates use total RAM. Close other apps or try the smaller model if memory is tight. Ollama selects the inference device.
+In Tempo 0.12, choose **Set up Qwen3** from the setup screen or settings. Tempo recommends 4B Instruct with at least 8 GB of system RAM, 1.7B with 6–7 GB and Off for smaller or unknown memory sizes. These estimates use total RAM. Close other apps or try the smaller model if memory is tight. Ollama selects the inference device.
 
 On Apple silicon, Windows x64 and Linux x64, setup can download a private Ollama runtime and the selected model. The runtime archive is verified against a pinned SHA-256 digest before installation. Allow about 1.4–2.7 GB for Qwen plus up to 1.8 GB for the runtime download and additional space for extraction. Progress for the model is shown per layer. Cancellation may leave verified software and partial model files for reuse.
 
 Wait for the ready message, then select **Save and return** or **Continue to profile**. Automatic move explanations are a separate choice. Only one setup or coaching request runs at a time. No AI download starts on login.
 
-Tempo prefers its own installed runtime and otherwise checks for an existing Ollama service at 127.0.0.1 port 11434. If you already use the standalone app, start it before setup to avoid a second installation. Keep that service running while using coaching. A private runtime starts on demand with cloud features disabled and stops when Tempo quits.
+Tempo uses its private runtime by default. On a machine without a private copy, set TEMPO_EXTERNAL_OLLAMA=1 before launch only if you trust the existing server on 127.0.0.1 port 11434. Keep that service running while coaching. A private runtime starts on demand with cloud features disabled and stops when Tempo quits.
 
 For the older 0.10 beta only, install [Ollama](https://ollama.com/download) separately and run `ollama pull qwen3:4b-instruct` or `ollama pull qwen3:1.7b` before selecting the matching model.
 

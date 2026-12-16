@@ -1,8 +1,9 @@
 import unittest
+from contextlib import nullcontext
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from fastapi.testclient import TestClient
+from backend.test_client import TestClient
 from backend.main import create_app
 
 
@@ -42,8 +43,9 @@ class ArchiveTest(unittest.TestCase):
         with TemporaryDirectory() as root, TestClient(create_app(Path(root) / "test.db")) as client:
             self.assertEqual(client.post("/api/sync").status_code, 409)
             client.put("/api/profile", json={"username": "rook"})
-            with patch("httpx.Client.get", side_effect=[index, recent, reply({}, 429),
-                                                       index, recent, older, index, recent]):
+            with patch("httpx.Client.stream", side_effect=[
+                    nullcontext(r) for r in
+                    [index, recent, reply({}, 429), index, recent, older, index, recent]]):
                 self.assertEqual(client.post("/api/sync").status_code, 429)
                 self.assertEqual(client.post("/api/sync").json()["added"], 1)
                 self.assertEqual(client.post("/api/sync").json()["added"], 0)

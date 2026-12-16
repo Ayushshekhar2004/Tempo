@@ -1,3 +1,4 @@
+import { apiFetch } from "./session";
 import { useEffect, useState, useRef } from "react";
 import {
   RefreshCw,
@@ -74,7 +75,7 @@ export function History({
   ).toString();
   async function load(n: number) {
     const id = ++seq.current;
-    const response = await fetch("/api/games?page=" + n + "&" + query);
+    const response = await apiFetch("/api/games?page=" + n + "&" + query);
     if (!response.ok) throw Error();
     const data = await response.json();
     if (id !== seq.current) return;
@@ -105,7 +106,7 @@ export function History({
     setError("");
     setMessage("Syncing games from Chess.com…");
     try {
-      const response = await fetch("/api/sync", { method: "POST" });
+      const response = await apiFetch("/api/sync", { method: "POST" });
       const data = await response.json();
       if (!response.ok)
         setError(data.detail || "Sync interrupted. Please retry.");
