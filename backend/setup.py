@@ -21,6 +21,8 @@ from .archive import Base
 from .paths import HOME
 
 ASSETS = {
+    "linux": ("stockfish-linux-x86-64-universal.tar.gz",
+              "9defc0d4e55d49c65a6d042f3e571a39fcea499ade6dbe741b53b8c65e03611f"),
     "darwin": ("stockfish-macos-universal.tar.gz",
                "a1f0e3bcc5a6927a11fe6fc8e54a779754645f3c2bae2cf13420fd1957adaa77"),
     "win32": ("stockfish-windows-x86-64-universal.zip",
@@ -62,9 +64,9 @@ def recommended(gb):
 
 
 def unpack(source, folder, system):
-    if system == "darwin":
+    if system in ("darwin", "linux"):
         with tarfile.open(source) as archive:
-            with archive.extractfile("stockfish/stockfish-macos-universal") as src:
+            with archive.extractfile("stockfish/" + ASSETS[system][0].removesuffix(".tar.gz")) as src:
                 binary = src.read()
             license_text = archive.extractfile("stockfish/Copying.txt").read()
     else:
@@ -107,7 +109,7 @@ def register_setup(app, db):
     lock = Lock()
     gb = memory()
     runtime = app.state.ollama
-    supported = sys.platform == "darwin" or (sys.platform == "win32" and platform.machine().lower() in ("amd64","x86_64"))
+    supported = sys.platform == "darwin" or (sys.platform in ("win32", "linux") and platform.machine().lower() in ("amd64","x86_64"))
 
     def preferences():
         with Session(db) as s:

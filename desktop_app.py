@@ -14,7 +14,6 @@ from backend.paths import HOME
 
 
 def run():
-    import webview
     from backend.analysis import executable
     from backend.classification import book
 
@@ -50,11 +49,30 @@ def run():
                 has_profile = bool(json.loads(read("/api/profile")))
                 report = dict(frontend=True, openings=len(book()), stockfish=bool(executable()),
                               profile=has_profile)
+                if executable():
+                    import chess.engine
+                    with chess.engine.SimpleEngine.popen_uci(executable(), timeout=15) as proc:
+                        proc.ping()
                 if has_profile:
                     report["games"] = json.loads(read("/api/games"))["total"]
                     report["puzzles"] = json.loads(read("/api/training"))["total"]
                 (HOME / "data/desktop-check.json").write_text(json.dumps(report))
+            elif sys.platform == "linux":
+                import os
+                import subprocess
+                from pathlib import Path
+                env = os.environ.copy()
+                # Keep the system WebKit runtime separate from frozen libraries.
+                if "LD_LIBRARY_PATH_ORIG" in env:
+                    env["LD_LIBRARY_PATH"] = env["LD_LIBRARY_PATH_ORIG"]
+                else:
+                    env.pop("LD_LIBRARY_PATH", None)
+                command = [str(Path(sys.executable).with_name("tempo-window")), url]
+                if "--test-window" in sys.argv:
+                    command.append("--test-window")
+                subprocess.run(command, env=env, check=True)
             else:
+                import webview
                 webview.create_window("Tempo", url, width=1180, height=830,
                                       min_size=(820, 630), background_color="#F6F5ED")
                 webview.start(private_mode=True)

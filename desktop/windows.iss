@@ -1,16 +1,19 @@
 [Setup]
 AppId=TempoChessDesktopBeta
 AppName=Tempo Chess
-AppVersion=0.9.0
+AppVersion=0.10.0
 DefaultDirName={localappdata}\Programs\TempoChess
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 SetupIconFile=tempo.ico
 UninstallDisplayIcon={app}\Tempo.exe
-LicenseFile=..\LICENSE
+DisableDirPage=yes
+DisableWelcomePage=yes
+DisableReadyPage=yes
+WizardStyle=modern
 OutputDir=..\.build
-OutputBaseFilename=Tempo-Windows-x64-beta
+OutputBaseFilename=Tempo-Windows-x64
 Compression=lzma2
 SolidCompression=yes
 DisableProgramGroupPage=yes

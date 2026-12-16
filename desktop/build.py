@@ -7,15 +7,14 @@ from notices import notices
 
 root = Path(__file__).resolve().parents[1]
 mac = sys.platform == "darwin"
-if not (mac or sys.platform == "win32"):
-    raise SystemExit("Build on macOS or Windows.")
+if sys.platform not in ("darwin", "win32", "linux"):
+    raise SystemExit("Build on macOS, Windows or Linux.")
 if not (root / "frontend/dist/index.html").is_file():
     raise SystemExit("Run npm --prefix frontend run build first.")
 work = root / ".build"
 work.mkdir(exist_ok=True)
 os.environ["PYINSTALLER_CONFIG_DIR"] = str(work / "cache")
 options = ["--name", "Tempo", "--windowed", "--onedir", "--noconfirm",
-           "--icon", str(root / "desktop/tempo.") + ("icns" if mac else "ico"),
            "--add-data", str(root / "frontend/dist") + ":frontend/dist",
            "--add-data", str(root / "backend/openings") + ":backend/openings",
            "--hidden-import", "uvicorn.loops.asyncio",
@@ -23,9 +22,13 @@ options = ["--name", "Tempo", "--windowed", "--onedir", "--noconfirm",
            "--hidden-import", "uvicorn.lifespan.on",
            "--workpath", str(work / "tmp"), "--specpath", str(work),
            "--distpath", str(work / "release")]
+if sys.platform == "linux":
+    options += ["--exclude-module", "webview"]
+else:
+    options += ["--icon", str(root / "desktop/tempo.") + ("icns" if mac else "ico")]
 if "--public" in sys.argv:
     marker = work / "PUBLIC_BUILD"
-    marker.write_text("0.9.0-beta.1")
+    marker.write_text("0.10.0-beta.1")
     for asset in (marker, root / "LICENSE", notices(root, work)):
         options.extend(["--add-data", str(asset) + ":."])
 if mac:
@@ -37,7 +40,7 @@ if mac:
     bundle = work / "release" / "Tempo.app"
     plist = bundle / "Contents" / "Info.plist"
     info = plistlib.loads(plist.read_bytes())
-    info.update(CFBundleShortVersionString="0.9.0", CFBundleVersion="9",
+    info.update(CFBundleShortVersionString="0.10.0", CFBundleVersion="10",
                 NSAppTransportSecurity={"NSAllowsLocalNetworking": True})
     plist.write_bytes(plistlib.dumps(info))
     subprocess.run(["codesign", "--force", "--sign", "-", str(bundle)], check=True)

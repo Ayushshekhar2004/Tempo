@@ -15,6 +15,7 @@ Settings can clear saved AI explanations across all profiles. To reset everythin
 | --- | --- |
 | Public Mac app | ~/Library/Application Support/Tempo |
 | Public Windows app | %LOCALAPPDATA%/Tempo |
+| Public Ubuntu app | $XDG_DATA_HOME/tempo-chess or ~/.local/share/tempo-chess |
 | Source or portable kit | Project folder |
 | Custom location | TEMPO_HOME overrides the above |
 

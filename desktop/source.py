@@ -12,11 +12,11 @@ DIGEST = "a8b43e5678fdb3000695bdaa573117ad683761e5ca38e591c4826eba6d25bb39"
 PUBLIC = """
 .github/workflows/check.yml .gitignore README.md LICENSE THIRD_PARTY.md MIGRATION.md
 desktop_app.py run.py backend/*.py backend/requirements.txt backend/openings/*.tsv
-desktop/*.py desktop/windows.iss desktop/requirements.txt desktop/requirements-mac.lock
+desktop/*.py desktop/linux.c desktop/windows.iss desktop/requirements.txt desktop/requirements-mac.lock
 desktop/tempo.ico desktop/tempo.icns frontend/package.json frontend/package-lock.json
 frontend/tsconfig.json frontend/vite.config.ts frontend/index.html frontend/verify.mjs
 frontend/public/tempo.svg frontend/src/*.tsx frontend/src/*.ts frontend/src/*.css
-docs/proxy-tools-LICENSE.txt docs/GUIDE.md docs/PRIVACY.md docs/RELEASE.md docs/tempo.svg
+docs/proxy-tools-LICENSE.txt docs/BETA.md docs/GUIDE.md docs/PRIVACY.md docs/RELEASE.md docs/tempo.svg
 """.split() + ["Build Mac.command", "Setup Windows.cmd", "Start.command"]
 
 

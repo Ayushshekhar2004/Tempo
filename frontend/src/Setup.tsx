@@ -184,7 +184,7 @@ export function Setup({
               )}
             </div>
           )}
-          <p className="text-xs text-[#526860]">Tempo 0.9 beta · GPL-3.0-or-later · No warranty</p>
+          <p className="text-xs text-[#526860]">Tempo 0.10 beta · GPL-3.0-or-later · No warranty</p>
           {notice && <p role="status">{notice}</p>}
           <button
             className="w-full bg-[#185741] text-white py-3 rounded-xl font-semibold"

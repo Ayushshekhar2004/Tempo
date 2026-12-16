@@ -4,7 +4,13 @@
 
 Find a recurring mistake, replay the exact position and train it again a few days later. Tempo imports completed Chess.com games by public username. Stockfish evaluates moves on your computer. Optional Qwen explanations run locally through Ollama.
 
-**0.9 beta** · Tested on Apple silicon. Windows x64 packaging is experimental. No mobile or hosted version. Use only after a game ends. Independent of Chess.com.
+## [Download the desktop beta](https://github.com/Ayushshekhar2004/Tempo/releases)
+
+Choose the Windows x64 `.exe`, Apple silicon `.pkg` or Ubuntu 24.04 x64 `.deb` under **Assets**. No Python or Node.js installation is needed. These early builds are unsigned and may be blocked by your operating system. See the [installation guide](docs/BETA.md) for requirements.
+
+After installation, open Tempo and choose **Install Stockfish 19**. Leave AI off to get started. [Review your first game](#your-first-review).
+
+For completed games only. Independent of Chess.com.
 
 ## Run from source
 

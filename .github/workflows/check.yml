@@ -7,7 +7,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15, windows-2025]
+        os: [macos-15, windows-2025, ubuntu-24.04]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     env:
@@ -22,6 +22,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev xvfb xauth
       - run: python -m pip install -r desktop/requirements.txt
       - run: npm --prefix frontend ci
       - run: npm --prefix frontend run build
@@ -31,22 +35,72 @@ jobs:
       - if: runner.os == 'macOS'
         run: |
           test "$(uname -m)" = arm64
-          .build/release/Tempo.app/Contents/MacOS/Tempo --check
           python desktop/macos.py
+          pkgutil --expand-full .build/Tempo-macOS-arm64.pkg .build/expanded
+          app=.build/expanded/Payload/Tempo.app
+          codesign --verify --deep --strict "$app"
+          "$app/Contents/MacOS/Tempo" --check
       - if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          $proc = Start-Process ".build/release/Tempo/Tempo.exe" -ArgumentList "--check" -Wait -PassThru
-          if ($proc.ExitCode -ne 0) { throw 'Startup check failed' }
           & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" desktop/windows.iss
-      - run: python -c "import os,json,pathlib; report=json.loads((pathlib.Path(os.environ['TEMPO_HOME'])/'data/desktop-check.json').read_text()); assert report['stockfish'] and not report['profile']"
+          if ($LASTEXITCODE -ne 0) { throw 'Compilation failed' }
+          $installer = Start-Process ".build/Tempo-Windows-x64.exe" -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART" -Wait -PassThru
+          if ($installer.ExitCode -ne 0) { throw 'Installation failed' }
+          $folder = Join-Path $env:LOCALAPPDATA 'Programs\TempoChess'
+          $proc = Start-Process "$folder\Tempo.exe" -ArgumentList "--check" -Wait -PassThru
+          if ($proc.ExitCode -ne 0) { throw 'Startup check failed' }
+          $remove = Start-Process "$folder\unins000.exe" -ArgumentList "/VERYSILENT /NORESTART" -Wait -PassThru
+          if ($remove.ExitCode -ne 0) { throw 'Uninstall failed' }
+      - if: runner.os == 'Linux'
+        run: |
+          python desktop/linux.py
+          sudo apt-get install -y ./.build/Tempo-Linux-amd64.deb
+          /opt/tempo-chess/Tempo --check
+          timeout 90s xvfb-run -a /opt/tempo-chess/Tempo --test-window
+          sudo apt-get remove -y tempo-chess
+      - run: python -c "import os,json,pathlib; report=json.loads((pathlib.Path(os.environ['TEMPO_HOME'])/'data/desktop-check.json').read_text()); assert report['frontend'] and report['stockfish'] and not report['profile']"
       - run: python desktop/source.py
-      - if: github.event_name == 'workflow_dispatch'
+      - if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: |
+          mkdir downloads
+          mv .build/Tempo-source.zip "downloads/Tempo-source-${RUNNER_OS}.zip"
+          case "$RUNNER_OS" in
+            macOS) mv .build/Tempo-macOS-arm64.pkg downloads/ ;;
+            Windows) mv .build/Tempo-Windows-x64.exe downloads/ ;;
+            Linux) mv .build/Tempo-Linux-amd64.deb downloads/ ;;
+          esac
+      - if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
         uses: actions/upload-artifact@v4
         with:
-          name: unsigned-test-build-${{ runner.os }}
-          path: |
-            .build/Tempo-source.zip
-            .build/Tempo-*.pkg
-            .build/Tempo-*.exe
+          name: installer-${{ runner.os }}
+          path: downloads/
           if-no-files-found: error
+  publish:
+    if: github.event_name == 'push' && github.ref == 'refs/tags/v0.10.0-beta.1' && github.repository == 'Ayushshekhar2004/Tempo'
+    needs: desktop
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: installer-*
+          merge-multiple: true
+          path: downloads
+      - name: Publish verified beta downloads
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd downloads
+          for file in Tempo-Windows-x64.exe Tempo-macOS-arm64.pkg Tempo-Linux-amd64.deb Tempo-source-{Windows,macOS,Linux}.zip; do
+            test -s "$file"
+          done
+          sha256sum Tempo-* > SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --verify-tag --prerelease --draft \
+            --title "Tempo 0.10 beta 1" --notes-file ../docs/BETA.md Tempo-* SHA256SUMS
+          gh release edit "$GITHUB_REF_NAME" --draft=false --prerelease

@@ -14,6 +14,9 @@ def workspace():
     if (ROOT / "PUBLIC_BUILD").exists():
         if sys.platform == "darwin":
             return Path.home() / "Library/Application Support/Tempo"
+        if sys.platform == "linux":
+            base = Path(os.environ.get("XDG_DATA_HOME", ""))
+            return (base if base.is_absolute() else Path.home() / ".local/share") / "tempo-chess"
         return Path(os.environ["LOCALAPPDATA"]) / "Tempo"
     binary = Path(sys.executable).resolve()
     if sys.platform == "darwin":

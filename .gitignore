@@ -17,6 +17,7 @@ Tempo/
 *.spec
 *.sqlite3*
 *.tempo
+*.deb
 *.pkg
 *.exe
 *.zip

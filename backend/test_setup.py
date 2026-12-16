@@ -27,3 +27,33 @@ class SetupTests(unittest.TestCase):
                 self.assertEqual(c.get("/api/setup").json()["settings"]["model"],"qwen3:1.7b")
                 self.assertEqual(c.post("/api/coach",json={"automatic":True,"question":"Explain","url":"demo","ply":1}).status_code,409)
                 c.delete("/api/setup/explanations").raise_for_status()
+
+    def test_linux_workspace(self):
+        from . import paths
+        with tempfile.TemporaryDirectory() as temp:
+            base = Path(temp).resolve()
+            (base / "PUBLIC_BUILD").touch()
+            with (patch.object(paths, "ROOT", base),
+                  patch.object(paths.sys, "frozen", True, create=True),
+                  patch.object(paths.sys, "platform", "linux"),
+                  patch.dict(paths.os.environ, {"TEMPO_HOME": "", "XDG_DATA_HOME": str(base)})):
+                self.assertEqual(paths.workspace(), base / "tempo-chess")
+                paths.os.environ["XDG_DATA_HOME"] = "relative"
+                self.assertEqual(paths.workspace(), Path.home() / ".local/share/tempo-chess")
+
+    def test_linux_archive(self):
+        import io
+        import tarfile
+        from .setup import unpack
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            source = folder / "stockfish.tar.gz"
+            with tarfile.open(source, "w:gz") as archive:
+                for name in ("stockfish-linux-x86-64-universal", "Copying.txt"):
+                    member = tarfile.TarInfo("stockfish/" + name)
+                    data = name.encode()
+                    member.size = len(data)
+                    archive.addfile(member, io.BytesIO(data))
+            binary = unpack(source, folder, "linux")
+            self.assertEqual(binary.read_bytes(), b"stockfish-linux-x86-64-universal")
+            self.assertEqual((folder / "Copying.txt").read_bytes(), b"Copying.txt")
