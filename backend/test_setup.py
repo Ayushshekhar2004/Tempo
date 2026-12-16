@@ -12,6 +12,14 @@ class SetupTests(unittest.TestCase):
         self.assertEqual([recommended(n) for n in (0,4,6,8,16)],
                          ["off","off","qwen3:1.7b","qwen3:4b-instruct","qwen3:4b-instruct"])
 
+    def test_optional_8b(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with TestClient(create_app(Path(tmp) / "test.db")) as c:
+                c.put("/api/setup", json={"model": "qwen3:8b"}).raise_for_status()
+                info = c.get("/api/setup").json()
+                self.assertEqual(info["settings"]["model"], "qwen3:8b")
+                self.assertEqual(info["modelBytes"]["qwen3:8b"], 5_200_000_000)
+
     def test_permissions_and_persistence(self):
         with tempfile.TemporaryDirectory() as tmp:
             db = Path(tmp) / "private.db"

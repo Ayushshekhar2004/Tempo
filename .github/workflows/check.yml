@@ -28,8 +28,12 @@ jobs:
           sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev xvfb xauth
       - run: python -m pip install --upgrade pip==26.3
       - run: python -m pip install -r desktop/requirements.txt
-      - run: npm --prefix frontend ci
-      - run: npm --prefix frontend run build
+      - if: runner.os == 'Linux'
+        run: bash start-linux.sh --build-only
+      - if: runner.os != 'Linux'
+        run: |
+          npm --prefix frontend ci
+          npm --prefix frontend run build
       - run: python -c "from backend.setup import install_engine; install_engine()"
       - run: python -m unittest discover -v
       - name: Download, verify and start private Ollama

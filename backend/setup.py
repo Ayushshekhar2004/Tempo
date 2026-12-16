@@ -29,7 +29,7 @@ ASSETS = {
     "win32": ("stockfish-windows-x86-64-universal.zip",
               "3c8bf1f9ea66a09350a40df4f632288285ac206d99f33ab5842c408fc30b48a7"),
 }
-MODELS = ("qwen3:1.7b", "qwen3:4b-instruct")
+RECOMMENDED_MODELS = ("qwen3:1.7b", "qwen3:4b-instruct")
 
 
 class Preference(Base):
@@ -40,7 +40,7 @@ class Preference(Base):
 
 
 class Options(BaseModel):
-    model: Literal["off", "qwen3:1.7b", "qwen3:4b-instruct"]
+    model: Literal["off", "qwen3:1.7b", "qwen3:4b-instruct", "qwen3:8b"]
     auto: bool = False
 
 
@@ -61,7 +61,7 @@ def memory():
 
 
 def recommended(gb):
-    return MODELS[1] if gb >= 8 else MODELS[0] if gb >= 6 else "off"
+    return RECOMMENDED_MODELS[1] if gb >= 8 else RECOMMENDED_MODELS[0] if gb >= 6 else "off"
 
 
 def unpack(source, folder, system):

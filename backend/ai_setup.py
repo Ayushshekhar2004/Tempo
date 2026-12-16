@@ -28,7 +28,7 @@ ARCHIVES = {
     "linux": ("ollama-linux-amd64.tar.zst", 1681162041,
               "6145ff43ff5238ad5ff4ddec271f45ab87e6f068dd6be8c288b95417e78c4bc2"),
 }
-MODELS = {"qwen3:1.7b": 1_400_000_000, "qwen3:4b-instruct": 2_700_000_000}
+MODELS = {"qwen3:1.7b": 1_400_000_000, "qwen3:4b-instruct": 2_700_000_000, "qwen3:8b": 5_200_000_000}
 
 
 class SetupError(Exception):

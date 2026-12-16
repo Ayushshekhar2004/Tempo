@@ -14,6 +14,23 @@ For completed games only. Independent of Chess.com.
 
 ## Run from source
 
+### Linux x86-64
+
+For Kali or Debian with Node.js 24 and npm available, run as your regular user.
+
+```sh
+sudo apt install git python3-venv nodejs npm
+git clone https://github.com/Ayushshekhar2004/Tempo.git
+cd Tempo
+bash start-linux.sh
+```
+
+The launcher checks your Node version, installs dependencies in the project and builds the browser UI. Run `bash start-linux.sh` again to reopen it. Stop with Ctrl+C. Data and downloaded models stay in `~/.local/share/tempo-8b-preview` by default, separate from the desktop beta.
+
+For the experimental coach, choose **Qwen3 8B** in setup, select **Set up Qwen3** and save. Allow 15 GB free for installation. Use 4B if responses are slow. The 0.12.0-beta.1 installers only support 1.7B and 4B.
+
+### macOS and Windows
+
 Use Python 3.12 and Node.js 24 with npm. From the extracted project folder, create and activate an environment.
 
 **macOS**

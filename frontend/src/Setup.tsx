@@ -122,6 +122,7 @@ export function Setup({
     off: "Off",
     "qwen3:1.7b": "Qwen3 1.7B",
     "qwen3:4b-instruct": "Qwen3 4B",
+    "qwen3:8b": "Qwen3 8B · experimental",
   };
   return (
     <main className="w-[92%] max-w-4xl mx-auto my-auto pb-10">

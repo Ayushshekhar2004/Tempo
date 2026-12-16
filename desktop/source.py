@@ -11,7 +11,7 @@ URL = "https://files.pythonhosted.org/packages/93/09/7d04d7581ae3bb8b59801794178
 DIGEST = "a8b43e5678fdb3000695bdaa573117ad683761e5ca38e591c4826eba6d25bb39"
 PUBLIC = """
 .github/workflows/check.yml .gitignore README.md LICENSE THIRD_PARTY.md MIGRATION.md
-desktop_app.py run.py backend/*.py backend/requirements.txt backend/openings/*.tsv
+desktop_app.py run.py start-linux.sh backend/*.py backend/requirements.txt backend/openings/*.tsv
 desktop/*.py desktop/linux.c desktop/windows.iss desktop/requirements.txt desktop/requirements-mac.lock
 desktop/tempo.ico desktop/tempo.icns frontend/package.json frontend/package-lock.json
 frontend/tsconfig.json frontend/vite.config.ts frontend/index.html frontend/verify.mjs

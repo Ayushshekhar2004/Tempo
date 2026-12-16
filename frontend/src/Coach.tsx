@@ -183,7 +183,7 @@ export function Coach({ label, ...context }: Context) {
         <MessagesSquare size={21} />
         <h2 className="text-lg font-semibold">Ask your coach</h2>
         <span className="text-xs bg-[#eef4ed] rounded-full px-3 py-1">
-          Local · {model === "qwen3:1.7b" ? "Qwen3 1.7B" : "Qwen3 4B"}
+          Local · {model === "qwen3:1.7b" ? "Qwen3 1.7B" : model === "qwen3:8b" ? "Qwen3 8B" : "Qwen3 4B"}
         </span>
         {history.length > 0 && !pending && (
           <button

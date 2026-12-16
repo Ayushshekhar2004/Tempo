@@ -36,7 +36,7 @@ The Insights coach receives aggregate statistics, recurring patterns and phase p
 
 In Tempo 0.12, choose **Set up Qwen3** from the setup screen or settings. Tempo recommends 4B Instruct with at least 8 GB of system RAM, 1.7B with 6–7 GB and Off for smaller or unknown memory sizes. These estimates use total RAM. Close other apps or try the smaller model if memory is tight. Ollama selects the inference device.
 
-On Apple silicon, Windows x64 and Linux x64, setup can download a private Ollama runtime and the selected model. The runtime archive is verified against a pinned SHA-256 digest before installation. Allow about 1.4–2.7 GB for Qwen plus up to 1.8 GB for the runtime download and additional space for extraction. Progress for the model is shown per layer. Cancellation may leave verified software and partial model files for reuse.
+On Apple silicon, Windows x64 and Linux x64, setup can download a private Ollama runtime and the selected model. The runtime archive is verified against a pinned SHA-256 digest before installation. The source version also offers Qwen3 8B as a manual choice. Allow about 1.4–2.7 GB for the smaller models or 5.2 GB for 8B plus up to 1.8 GB for the runtime download and additional space for extraction. Progress for the model is shown per layer. Cancellation may leave verified software and partial model files for reuse.
 
 Wait for the ready message, then select **Save and return** or **Continue to profile**. Automatic move explanations are a separate choice. Only one setup or coaching request runs at a time. No AI download starts on login.
 
