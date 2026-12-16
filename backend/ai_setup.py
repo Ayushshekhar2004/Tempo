@@ -76,6 +76,10 @@ async def download(url, source, size, expected, progress):
                 headers = {"Range": f"bytes={offset}-"} if offset else {}
                 try:
                     async with client.stream("GET", url, headers=headers) as response:
+                        if response.status_code in (408, 429, 500, 502, 503, 504) and attempt < 2:
+                            progress("Reconnecting to GitHub", out.tell(), size)
+                            await asyncio.sleep(3 * (attempt + 1))
+                            continue
                         response.raise_for_status()
                         if response.status_code == 206:
                             if not response.headers.get("content-range", "").startswith(f"bytes {offset}-"):
@@ -133,6 +137,17 @@ async def tags(client):
 
 
 async def pull(client, model, progress):
+    for attempt in range(3):
+        try:
+            return await pull_once(client, model, progress)
+        except httpx.TransportError as exc:
+            if attempt == 2:
+                raise SetupError("Model download was interrupted. Retry to resume.") from exc
+            progress("Reconnecting to the model registry")
+            await asyncio.sleep(3 * (attempt + 1))
+
+
+async def pull_once(client, model, progress):
     progress("Connecting to the model registry")
     async with client.stream("POST", "/api/pull", json={"model": model, "stream": True}) as reply:
         reply.raise_for_status()
@@ -141,6 +156,9 @@ async def pull(client, model, progress):
                 continue
             part = json.loads(line)
             if part.get("error"):
+                reason = str(part["error"]).lower()
+                if any(word in reason for word in ("eof", "timeout", "reset by peer", "broken pipe")):
+                    raise httpx.ReadError("Interrupted model transfer")
                 raise SetupError("Model download failed. Check your connection and free disk space.")
             if part.get("status") == "success":
                 return
@@ -148,7 +166,7 @@ async def pull(client, model, progress):
                 progress("Downloading Qwen layer", part.get("completed", 0), part["total"])
             else:
                 progress("Preparing Qwen")
-    raise SetupError("Model download was interrupted. Retry to resume.")
+    raise httpx.ReadError("Missing final model status")
 
 
 class AISetup:

@@ -64,6 +64,15 @@ class AiTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(calls.count("/api/pull"), 1)
         self.assertEqual(calls.count("/api/show"), 2)
 
+    async def test_interrupted_pull_retries(self):
+        replies = iter(['{"error":"EOF"}', '{"status":"success"}'])
+        def reply(request):
+            return httpx.Response(200, text=next(replies))
+        async with httpx.AsyncClient(base_url="http://localhost", transport=httpx.MockTransport(reply)) as client:
+            with patch.object(asyncio, "sleep") as delay:
+                await ai_setup.pull(client, MODEL, lambda *_: None)
+                delay.assert_awaited_once()
+
     async def test_failed_pull(self):
         def failed(request):
             return httpx.Response(200, text='{"error":"registry unavailable"}\n')
