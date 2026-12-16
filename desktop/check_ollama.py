@@ -11,7 +11,7 @@ async def check():
     with tempfile.TemporaryDirectory() as folder:
         folder = str(Path(folder).resolve())
         os.environ["TEMPO_HOME"] = folder
-        from backend.ai_setup import install, tags
+        from backend.ai_setup import install, wait_for_server
         from backend.coach import Ollama
         runtime = Ollama()
         try:
@@ -25,14 +25,8 @@ async def check():
             stage = "Starting private runtime"
             runtime.start()
             async with httpx.AsyncClient(base_url="http://" + runtime.host, trust_env=False) as client:
-                for _ in range(80):
-                    try:
-                        assert await tags(client) == set()
-                        print("Private Ollama started with an empty library.")
-                        return
-                    except httpx.ConnectError:
-                        await asyncio.sleep(.25)
-            raise RuntimeError("Private Ollama failed to respond")
+                assert await wait_for_server(client, runtime) == set()
+                print("Private Ollama started with an empty library.")
         except Exception as exc:
             reason = type(exc).__name__
             if isinstance(exc, httpx.HTTPStatusError):

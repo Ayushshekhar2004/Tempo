@@ -109,14 +109,15 @@ class Ollama:
 
     def ready(self, client, model=MODEL):
         self.start()
-        for _ in range(50):
+        deadline = time.monotonic() + 60
+        while time.monotonic() < deadline:
             try:
                 response = client.get("/api/tags", timeout=3)
                 response.raise_for_status()
                 if not any(m["name"] == model for m in response.json()["models"]):
                     raise ValueError("Selected Qwen model is missing. Check Tempo settings.")
                 return
-            except httpx.ConnectError:
+            except (httpx.ConnectError, httpx.ReadTimeout):
                 if not self.local:
                     break
                 time.sleep(.2)

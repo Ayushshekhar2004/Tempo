@@ -4,6 +4,7 @@ import hashlib
 import json
 import logging
 import platform
+import re
 import shutil
 import sys
 import tarfile
@@ -136,13 +137,45 @@ async def tags(client):
     return {m["name"] for m in response.json()["models"]}
 
 
-async def pull(client, model, progress):
+async def wait_for_server(client, runtime):
+    deadline = asyncio.get_running_loop().time() + 60
+    while True:
+        try:
+            return await tags(client)
+        except (httpx.ConnectError, httpx.ReadTimeout):
+            if not runtime.local or asyncio.get_running_loop().time() >= deadline:
+                raise SetupError("Ollama could not start. Restart Tempo and retry.")
+            if runtime.process and runtime.process.poll() is not None:
+                raise SetupError("Ollama exited during startup.")
+            await asyncio.sleep(.25)
+
+
+def quarantine_incomplete(folder):
+    """Set aside broken Ollama resume files, leaving completed layers intact."""
+    if folder.is_symlink() or not folder.is_dir():
+        return
+    for part in folder.glob("sha256-*-partial-*"):
+        if not re.fullmatch(r"sha256-[0-9a-f]{64}-partial-[0-9]+", part.name):
+            continue
+        if part.is_symlink() or not part.is_file() or part.stat().st_size:
+            continue
+        prefix = part.name.rsplit("-", 1)[0]
+        quarantine = Path(tempfile.mkdtemp(dir=folder.parent, prefix="interrupted-"))
+        for item in folder.glob(prefix + "*"):
+            if (re.fullmatch(prefix + r"(?:-[0-9]+)?", item.name)
+                    and item.is_file() and not item.is_symlink()):
+                item.rename(quarantine / item.name)
+
+
+async def pull(client, model, progress, private=False):
     for attempt in range(3):
         try:
             return await pull_once(client, model, progress)
         except httpx.TransportError as exc:
             if attempt == 2:
                 raise SetupError("Model download was interrupted. Retry to resume.") from exc
+            if private and str(exc) == "EOF":
+                quarantine_incomplete(HOME / "models/blobs")
             progress("Reconnecting to the model registry")
             await asyncio.sleep(3 * (attempt + 1))
 
@@ -158,7 +191,7 @@ async def pull_once(client, model, progress):
             if part.get("error"):
                 reason = str(part["error"]).lower()
                 if any(word in reason for word in ("eof", "timeout", "reset by peer", "broken pipe")):
-                    raise httpx.ReadError("Interrupted model transfer")
+                    raise httpx.ReadError("EOF" if reason.strip() == "eof" else "Interrupted model transfer")
                 raise SetupError("Model download failed. Check your connection and free disk space.")
             if part.get("status") == "success":
                 return
@@ -194,18 +227,11 @@ class AISetup:
         self.progress("Starting Ollama")
         runtime.start()
         async with httpx.AsyncClient(base_url="http://" + runtime.host, trust_env=False, timeout=120) as client:
-            for attempt in range(60):
-                try:
-                    installed = await tags(client)
-                    break
-                except httpx.ConnectError:
-                    if attempt == 59 or not runtime.local:
-                        raise SetupError("Ollama could not start. Restart Tempo and retry.")
-                    await asyncio.sleep(.25)
+            installed = await wait_for_server(client, runtime)
             if model not in installed:
                 if runtime.local and shutil.disk_usage(HOME).free < MODELS[model]:
                     raise SetupError("Free some disk space for the selected model and retry.")
-                await pull(client, model, self.progress)
+                await pull(client, model, self.progress, private=runtime.local)
             self.progress("Checking the installed model")
             if model not in await tags(client):
                 raise SetupError("Ollama could not find the selected model. Please retry.")

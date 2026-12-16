@@ -64,6 +64,25 @@ class AiTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(calls.count("/api/pull"), 1)
         self.assertEqual(calls.count("/api/show"), 2)
 
+    async def test_slow_start(self):
+        runtime = Ollama()
+        runtime.local = True
+        with patch.object(ai_setup, "tags", side_effect=[httpx.ReadTimeout("slow"), {MODEL}]):
+            self.assertEqual(await ai_setup.wait_for_server(None, runtime), {MODEL})
+
+    async def test_only_damaged_partial_layers_are_quarantined(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)/"blobs"
+            folder.mkdir()
+            name = "sha256-" + "a"*64
+            for suffix in ["", "-partial", "-partial-1", "-partial-2"]:
+                (folder / (name + suffix)).write_bytes(b"" if suffix.endswith("-1") else b"valid")
+            other = folder / ("sha256-" + "b"*64 + "-partial-0")
+            other.write_bytes(b"valid")
+            ai_setup.quarantine_incomplete(folder)
+            self.assertEqual(set(folder.iterdir()), {folder/name, other})
+            self.assertEqual(len(list(Path(tmp).glob("interrupted-*/*"))), 3)
+
     async def test_interrupted_pull_retries(self):
         replies = iter(['{"error":"EOF"}', '{"status":"success"}'])
         def reply(request):
