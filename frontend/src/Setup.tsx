@@ -1,4 +1,4 @@
-import { createContext, useState } from "react";
+import { createContext, useEffect, useState } from "react";
 import { CheckCircle2, Cpu, CloudDownload, ShieldCheck } from "lucide-react";
 import { Artwork } from "./Artwork";
 
@@ -11,7 +11,18 @@ export type Device = {
   supported: boolean;
   settings: { model: string; auto: boolean };
   managed: boolean;
+  aiSupported: boolean;
+  runtimeBytes: number;
+  modelBytes: Record<string, number>;
 };
+type Install = {
+  status: "idle" | "running" | "ready" | "error" | "cancelled";
+  model: string | null;
+  message?: string;
+  completed?: number;
+  total?: number;
+};
+
 export const DeviceContext = createContext<Device | null>(null);
 export function Setup({
   device,
@@ -27,6 +38,54 @@ export function Setup({
   const [busy, working] = useState("");
   const [notice, notify] = useState("");
   const [confirm, confirmClear] = useState(false);
+  const [job, setJob] = useState<Install>();
+  const installing = job?.status === "running";
+  const locked = !!busy || installing;
+  const target = installing && job.model ? job.model :
+    prefs.model === "off" ? device.recommended : prefs.model;
+  const verified = job?.status === "ready" && job.model === target;
+  const needsSetup = prefs.model !== "off" && prefs.model !== device.settings.model && !verified;
+
+  useEffect(() => {
+    if (busy === "ai" || (job && !installing)) return;
+    let closed = false;
+    const timer = window.setTimeout(async () => {
+      try {
+        const response = await fetch("/api/setup/ai");
+        if (!response.ok) throw Error();
+        const current: Install = await response.json();
+        if (closed) return;
+        setJob(current);
+        if (current.model && installing && current.status === "ready") {
+          const model = current.model;
+          choose((old) => ({ ...old, model }));
+        }
+      } catch {
+        if (!closed) setJob({ status: "error", model: null,
+          message: "Lost contact with Tempo. Reopen settings to check progress." });
+      }
+    }, job ? 600 : 0);
+    return () => { closed = true; window.clearTimeout(timer); };
+  }, [job, installing, busy]);
+
+  async function installAI(cancel = false) {
+    working("ai");
+    notify("");
+    try {
+      const r = await fetch("/api/setup/ai" + (cancel ? "" : "?model=" + encodeURIComponent(target)),
+        { method: cancel ? "DELETE" : "POST" });
+      const data = await r.json();
+      if (!r.ok) throw Error(data.detail || "AI setup unavailable.");
+      setJob(data);
+      if (cancel) choose(device.settings);
+
+    } catch (e) {
+      notify(e instanceof Error ? e.message : "Please retry.");
+    } finally {
+      working("");
+    }
+  }
+
   async function update(action: string) {
     working(action);
     notify("");
@@ -90,7 +149,7 @@ export function Setup({
               (device.supported ? (
                 <button
                   className="bg-[#eff4ed] font-semibold text-sm rounded-lg p-3 flex items-center gap-2"
-                  disabled={!!busy}
+                  disabled={locked}
                   onClick={() => update("/engine")}
                 >
                   <CloudDownload size={18} />
@@ -106,6 +165,7 @@ export function Setup({
             AI coach · optional
             <select
               className="block w-full mt-2 p-2 border rounded-lg font-normal"
+              disabled={locked || !job}
               value={prefs.model}
               onChange={(e) => choose({ ...prefs, model: e.target.value })}
             >
@@ -119,27 +179,56 @@ export function Setup({
               ))}
             </select>
           </label>
-          {prefs.model !== "off" && (
-            <div className="text-sm space-y-2">
-              {!device.managed ? (
-                <p>
-                  Install{" "}
-                  <a
-                    className="underline"
-                    href="https://ollama.com/download"
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    Ollama
-                  </a>
-                  , start it and run{" "}
-                  <code className="block bg-stone-100 p-2 mt-2">
-                    ollama pull {prefs.model}
-                  </code>
+          {target !== "off" ? (
+            <div className="rounded-xl bg-[#eff4ed] p-4 space-y-3 text-sm">
+              {installing ? (
+                <>
+                  <p role="status" className="font-semibold">{names[target]} · {job.message}</p>
+                  <progress className="w-full accent-[#185741]"
+                    aria-label="AI setup progress"
+                    max={job.total || 1}
+                    value={job.total ? job.completed ?? 0 : undefined} />
+                  {!!job.total && <p>{Math.floor((job.completed ?? 0) / 1e6)} of {Math.ceil(job.total / 1e6)} MB</p>}
+                  <button className="underline" disabled={!!busy} onClick={() => installAI(true)}>
+                    {busy ? "Cancelling…" : "Cancel setup"}
+                  </button>
+                </>
+              ) : verified && prefs.model !== "off" ? (
+                <p role="status" className="flex gap-2 items-center text-[#185741]">
+                  <CheckCircle2 size={18} /> {names[target]} is ready. Save to enable coaching.
                 </p>
               ) : (
-                <p>Use a model installed in this workspace.</p>
+                <>
+                  <p>
+                    {target === device.recommended ? "Recommended for this computer" : "Selected model"} · {names[target]}
+                  </p>
+                  <p>
+                    {device.managed ? "Uses Tempo’s local Ollama." : device.aiSupported
+                      ? "Uses a running Ollama server or installs a private copy for Tempo."
+                      : "Start Ollama on this computer first."}{" "}
+                    Existing models are reused. Allow about {((device.modelBytes[target] +
+                      (device.managed || !device.aiSupported ? 0 : device.runtimeBytes)) / 1e9).toFixed(1)} GB
+                    for a full download.
+                  </p>
+                  <button disabled={locked || !job}
+                    onClick={() => installAI()}
+                    className="flex items-center gap-2 px-4 py-3 rounded-xl bg-[#185741] text-white font-semibold disabled:opacity-60">
+                    <CloudDownload size={18} />
+                    {busy === "ai" ? "Checking…" : "Set up " + names[target]}
+                  </button>
+                </>
               )}
+              {job?.status === "error" && <p role="alert" className="text-red-800">{job.message}</p>}
+              {job?.status === "cancelled" && <p role="status">{job.message}</p>}
+              {needsSetup && !installing && (
+                <button className="underline" onClick={() => choose({model: "off", auto: false})}>
+                  Continue without AI
+                </button>
+              )}
+            </div>
+          ) : <p className="text-sm">AI is optional. For this device we recommend leaving it off.</p>}
+          {prefs.model !== "off" && (
+            <div className="text-sm space-y-2">
               <label className="flex items-center gap-2">
                 <input
                   type="checkbox"
@@ -166,7 +255,7 @@ export function Setup({
                     undone.
                   </p>
                   <button
-                    disabled={!!busy}
+                    disabled={locked}
                     className="underline text-red-800 mr-4"
                     onClick={() => update("/explanations")}
                   >
@@ -184,11 +273,11 @@ export function Setup({
               )}
             </div>
           )}
-          <p className="text-xs text-[#526860]">Tempo 0.10 beta · GPL-3.0-or-later · No warranty</p>
+          <p className="text-xs text-[#526860]">Tempo 0.11 beta · GPL-3.0-or-later · No warranty</p>
           {notice && <p role="status">{notice}</p>}
           <button
             className="w-full bg-[#185741] text-white py-3 rounded-xl font-semibold"
-            disabled={!!busy}
+            disabled={locked || needsSetup || !job}
             onClick={() => update("")}
           >
             {first ? "Continue to profile" : "Save and return"}

@@ -37,6 +37,7 @@ def create_app(database: Path = HOME / "data" / "tempo.sqlite3"):
         try:
             yield
         finally:
+            await app.state.ai_setup.stop()
             app.state.ollama.close()
             engine.dispose()
 

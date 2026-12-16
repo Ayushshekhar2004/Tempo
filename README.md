@@ -47,7 +47,7 @@ Tempo opens in your browser on a temporary loopback port. Stop the server with C
 2. Enter your public username and sync games. No password is needed. Start with a single standard game. Select a move to review it and compare the suggested continuation.
 3. Review several games and check **Insights** for patterns across games. Click an example to see what the engine found.
 4. Open **Training** and choose **Generate**. Tempo checks candidate positions a second time. Some games produce no puzzles. Generation runs on demand and shares the engine with reviews.
-5. For optional coaching, install [Ollama](https://ollama.com/download), start it locally and run `ollama pull qwen3:4b-instruct` or `ollama pull qwen3:1.7b`. Choose the matching model in settings. If memory is tight, leave AI off or disable automatic explanations.
+5. On the development branch, click **Set up Qwen3** in settings to install optional local coaching, then save. Tempo checks for a running Ollama service first. The published 0.10 beta still requires a separate [Ollama installation](https://ollama.com/download) and a manual model download. See [local AI setup](docs/GUIDE.md#runtime).
 
 ## How it works
 

@@ -109,6 +109,9 @@ def register_setup(app, db):
     lock = Lock()
     gb = memory()
     runtime = app.state.ollama
+    from . import ai_setup
+    ai_setup.register_ai(app)
+    legacy = runtime.local and not (HOME / "engines/ollama/.tempo-managed").exists()
     supported = sys.platform == "darwin" or (sys.platform in ("win32", "linux") and platform.machine().lower() in ("amd64","x86_64"))
 
     def preferences():
@@ -117,7 +120,7 @@ def register_setup(app, db):
             if row:
                 return Options(model=row.model, auto=row.auto)
         # Keep the pre-release workspace's locally installed model available.
-        return Options(model=MODEL, auto=True) if runtime.local else Options(model="off")
+        return Options(model=MODEL, auto=True) if legacy else Options(model="off")
 
     app.state.preferences = preferences
 
@@ -125,7 +128,9 @@ def register_setup(app, db):
     def setup():
         return dict(system="macOS" if sys.platform == "darwin" else platform.system(), arch=platform.machine(), ram=gb,
                     recommended=recommended(gb), engine=bool(executable()), supported=supported,
-                    settings=preferences(), managed=runtime.local)
+                    settings=preferences(), managed=runtime.local, aiSupported=ai_setup.supported(),
+                    runtimeBytes=ai_setup.ARCHIVES.get(sys.platform, ("", 0))[1],
+                    modelBytes=ai_setup.MODELS)
 
     @app.put("/api/setup")
     def save(options: Options):

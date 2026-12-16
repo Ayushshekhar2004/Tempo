@@ -31,6 +31,9 @@ jobs:
       - run: npm --prefix frontend run build
       - run: python -c "from backend.setup import install_engine; install_engine()"
       - run: python -m unittest discover -v
+      - name: Download, verify and start private Ollama
+        if: github.event_name != 'pull_request'
+        run: python -m desktop.check_ollama
       - run: python desktop/build.py --public
       - if: runner.os == 'macOS'
         run: |

@@ -28,7 +28,7 @@ else:
     options += ["--icon", str(root / "desktop/tempo.") + ("icns" if mac else "ico")]
 if "--public" in sys.argv:
     marker = work / "PUBLIC_BUILD"
-    marker.write_text("0.10.0-beta.1")
+    marker.write_text("0.11.0-beta.1")
     for asset in (marker, root / "LICENSE", notices(root, work)):
         options.extend(["--add-data", str(asset) + ":."])
 if mac:
@@ -40,7 +40,7 @@ if mac:
     bundle = work / "release" / "Tempo.app"
     plist = bundle / "Contents" / "Info.plist"
     info = plistlib.loads(plist.read_bytes())
-    info.update(CFBundleShortVersionString="0.10.0", CFBundleVersion="10",
+    info.update(CFBundleShortVersionString="0.11.0", CFBundleVersion="11",
                 NSAppTransportSecurity={"NSAllowsLocalNetworking": True})
     plist.write_bytes(plistlib.dumps(info))
     subprocess.run(["codesign", "--force", "--sign", "-", str(bundle)], check=True)

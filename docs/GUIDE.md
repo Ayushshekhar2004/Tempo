@@ -34,15 +34,15 @@ The Insights coach receives aggregate statistics, recurring patterns and phase p
 
 ### Runtime
 
-For legacy portable installations with a managed runtime, Tempo uses the project copy of the Ollama CLI in `engines/ollama/` and models in `models/`. These folders are ignored by Git. Tempo starts its loopback server on demand on a private local port. If model loading fails, Tempo retries once using CPU inference. Cloud features are disabled on this instance. It uses Qwen3 4B Instruct, a 4096-token context, one answer at a time and a two-minute model idle timeout. Stop the Tempo launcher with Control+C to close its managed Ollama server.
+In Tempo 0.11, choose **Set up Qwen3** from the setup screen or settings. Tempo recommends 4B Instruct with at least 8 GB of system RAM, 1.7B with 6–7 GB and Off for smaller or unknown memory sizes. These estimates use total RAM. Close other apps or try the smaller model if memory is tight. Ollama selects the inference device.
 
-On a fresh Mac or Windows checkout without the bundled CLI, install [Ollama](https://ollama.com/download), start it on its default local port 11434 and run the following once.
+On Apple silicon, Windows x64 and Linux x64, setup can download a private Ollama runtime and the selected model. The runtime archive is verified against a pinned SHA-256 digest before installation. Allow about 1.4–2.7 GB for Qwen plus up to 1.8 GB for the runtime download and additional space for extraction. Progress for the model is shown per layer. Cancellation may leave verified software and partial model files for reuse.
 
-```sh
-ollama pull qwen3:4b-instruct
-```
+Wait for the ready message, then select **Save and return** or **Continue to profile**. Automatic move explanations are a separate choice. Only one setup or coaching request runs at a time. No AI download starts on login.
 
-Tempo can use that server without taking over its lifecycle. Stockfish analysis, history and replay remain available if Ollama is offline.
+Tempo prefers its own installed runtime and otherwise checks for an existing Ollama service at 127.0.0.1 port 11434. If you already use the standalone app, start it before setup to avoid a second installation. Keep that service running while using coaching. A private runtime starts on demand with cloud features disabled and stops when Tempo quits.
+
+For the published 0.10 beta only, install [Ollama](https://ollama.com/download) separately and run `ollama pull qwen3:4b-instruct` or `ollama pull qwen3:1.7b` before selecting the matching model.
 
 ## Automatic move explanations
 

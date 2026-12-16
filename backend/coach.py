@@ -64,7 +64,13 @@ class Request(BaseModel):
 class Ollama:
     def __init__(self):
         self.process = None
-        self.binary = HOME / "engines" / "ollama" / "ollama"
+        self.lock = Lock()
+        self.configure()
+
+    def configure(self):
+        import sys
+        from .ai_setup import executable
+        self.binary = HOME / "engines" / "ollama" / executable(sys.platform)
         self.local = self.binary.is_file()
         self.host = "127.0.0.1:11434"
         self.cpu = False
@@ -72,7 +78,6 @@ class Ollama:
             with socket.socket() as port:
                 port.bind(("127.0.0.1", 0))
                 self.host = f"127.0.0.1:{port.getsockname()[1]}"
-        self.lock = Lock()
 
     def close(self):
         if self.process and self.process.poll() is None:
@@ -83,7 +88,7 @@ class Ollama:
                 self.process.kill()
                 self.process.wait()
 
-    def ready(self, client, model=MODEL):
+    def start(self):
         if self.local and (self.process is None or self.process.poll() is not None):
             home = HOME / "models" / "runtime"
             home.mkdir(parents=True, exist_ok=True)
@@ -92,8 +97,18 @@ class Ollama:
                        OLLAMA_NUM_PARALLEL="1", OLLAMA_CONTEXT_LENGTH="4096")
             if self.cpu:
                 env.update(LLAMA_ARG_DEVICE="none", LLAMA_ARG_KV_OFFLOAD="false")
+            if os.name == "nt":
+                env["USERPROFILE"] = str(home)
+            if "LD_LIBRARY_PATH_ORIG" in env:
+                env["LD_LIBRARY_PATH"] = env["LD_LIBRARY_PATH_ORIG"]
+            elif os.environ.get("_PYI_APPLICATION_HOME_DIR"):
+                env.pop("LD_LIBRARY_PATH", None)
             self.process = subprocess.Popen([str(self.binary), "serve"], env=env,
+                                            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
                                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+    def ready(self, client, model=MODEL):
+        self.start()
         for _ in range(50):
             try:
                 response = client.get("/api/tags", timeout=3)
