@@ -49,7 +49,7 @@ function pct(n: number | null) {
   return n === null ? "—" : n + "%";
 }
 export function Insights({ back }: { back: () => void }) {
-  const [limit, change] = useState(10);
+  const [limit, change] = useState<number>();
   const [job, setJob] = useState<Job>();
   const [stats, setStats] = useState<Stats>();
   const [error, warn] = useState("");
@@ -62,6 +62,11 @@ export function Insights({ back }: { back: () => void }) {
       previous = "";
     async function poll() {
       try {
+        if (limit === undefined) {
+          const saved: number = await api("insights/range");
+          if (!closed) change(saved);
+          return;
+        }
         const state: Job = await api("batch");
         if (closed) return;
         setJob(state);
@@ -83,6 +88,19 @@ export function Insights({ back }: { back: () => void }) {
       clearTimeout(timer);
     };
   }, [limit, revision]);
+  async function selectRange(next: number) {
+    wait(true);
+    warn("");
+    try {
+      await api("insights/range?limit=" + next, true);
+      setStats(undefined);
+      change(next);
+    } catch {
+      warn("Could not save the game range. Please try again.");
+    } finally {
+      wait(false);
+    }
+  }
   async function control() {
     wait(true);
     warn("");
@@ -114,13 +132,11 @@ export function Insights({ back }: { back: () => void }) {
           <select
             aria-label="Game range"
             className="bg-white p-3 rounded-xl"
-            value={limit}
-            disabled={pending}
-            onChange={(e) => {
-              setStats(undefined);
-              change(+e.target.value);
-            }}
+            value={limit ?? ""}
+            disabled={pending || limit === undefined}
+            onChange={(e) => selectRange(Number(e.target.value))}
           >
+            {limit === undefined && <option value="">Loading…</option>}
             {[10, 25, 50, 0].map((n) => (
               <option key={n} value={n}>
                 {n ? "Last " + n + " games" : "All games"}

@@ -21,6 +21,12 @@ DEPTH = 14
 VERSION = 1
 
 
+class InsightsRange(Base):
+    __tablename__ = "insights_range"
+    owner: Mapped[str] = mapped_column(primary_key=True)
+    limit: Mapped[int]
+
+
 class Review(Base):
     __tablename__ = "reviews"
     owner: Mapped[str] = mapped_column(primary_key=True)
@@ -162,9 +168,26 @@ def register_reviews(app, db, profile):
             raise HTTPException(409, "Save a profile first.")
         return settings.username.lower()
 
-    def window(owner, limit):
+    def validate_limit(limit):
         if limit not in (10, 25, 50, 0):
             raise HTTPException(422, "Choose 10, 25, 50 or all games.")
+
+    @app.get("/api/insights/range")
+    def read_range():
+        with Session(db) as session:
+            saved = session.get(InsightsRange, user())
+            return saved.limit if saved else 10
+
+    @app.post("/api/insights/range")
+    def save_range(limit: int):
+        validate_limit(limit)
+        owner = user()
+        with Session(db) as session, session.begin():
+            session.merge(InsightsRange(owner=owner, limit=limit))
+        return limit
+
+    def window(owner, limit):
+        validate_limit(limit)
         query = select(Game.url).where(Game.owner == owner,
                     Game.payload["rules"].as_string() == "chess").order_by(Game.ended.desc(), Game.url)
         with Session(db) as session:

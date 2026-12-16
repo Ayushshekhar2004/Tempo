@@ -11,6 +11,26 @@ from backend.analysis import analyse, executable
 from backend.main import create_app
 
 
+class RangeTest(unittest.TestCase):
+    def test_range_survives_restart_per_profile(self):
+        with TemporaryDirectory() as root:
+            db = Path(root) / "test.db"
+            path = "/api/insights/range"
+            with TestClient(create_app(db)) as c:
+                c.put("/api/profile", json={"username": "Rook"})
+                self.assertEqual(c.get(path).json(), 10)
+                for limit in (25, 50, 10, 0):
+                    c.post(path, params={"limit": limit}).raise_for_status()
+                    self.assertEqual(c.get(path).json(), limit)
+                self.assertEqual(c.post(path + "?limit=99").status_code, 422)
+            with TestClient(create_app(db)) as c:
+                self.assertEqual(c.get(path).json(), 0)
+                c.put("/api/profile", json={"username": "bishop"})
+                self.assertEqual(c.get(path).json(), 10)
+                c.put("/api/profile", json={"username": "rook"})
+                self.assertEqual(c.get(path).json(), 0)
+
+
 @unittest.skipUnless(executable(), "Stockfish required")
 class BatchTest(unittest.TestCase):
     def test_batch_stop_resume_and_insights(self):
