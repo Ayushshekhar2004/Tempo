@@ -6,6 +6,12 @@ from pathlib import Path
 
 import chess.pgn
 
+from .comparison import cached_comparison
+from .positional import observations
+from .tactics import analyze_tactics
+from .structure import structure_notes
+from .strategy import strategy_notes
+
 
 @lru_cache(maxsize=1)
 def book():
@@ -69,7 +75,7 @@ def classify(board, move, mark, before, after, opening, previous):
     return "Good", "A small evaluation drop of fewer than five advantage points."
 
 
-def decorate(pgn, report):
+def decorate(pgn, report, *, selected_ply=None):
     game = chess.pgn.read_game(io.StringIO(pgn))
     board = game.board()
     standard = board.fen() == chess.STARTING_FEN
@@ -82,7 +88,21 @@ def decorate(pgn, report):
         opening = book().get(tuple(line)) if standard else None
         label, reason = classify(board, move, mark, report["positions"][i],
                                  report["positions"][i+1], opening, previous)
-        marks.append({**mark, "severity": mark["label"], "label": label, "reason": reason})
+        arrow = report["positions"][i].get("arrow")
+        best = chess.Move.from_uci(arrow) if arrow and arrow != move.uci() else None
+        if selected_ply is not None and i + 1 != selected_ply:
+            marks.append(mark)
+            previous = mark.get("loss", 0)
+            board.push(move)
+            continue
+        marks.append({**mark, "severity": mark["label"], "label": label, "reason": reason,
+                      "comparison": cached_comparison(board, move, report["positions"][i],
+                                                      report["positions"][i+1], standard),
+                      "strategy": strategy_notes(board, move, report["positions"][i], report["positions"][i+1]),
+                      "structure": structure_notes(board, move),
+                      "ideas": observations(board, move, standard, best),
+                      "tactics": analyze_tactics(board, move, report["positions"][i],
+                                                 report["positions"][i+1], mark["label"], label)})
         previous = mark.get("loss", 0)
         board.push(move)
     return {**report, "grades": marks}

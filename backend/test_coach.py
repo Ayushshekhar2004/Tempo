@@ -26,8 +26,8 @@ class CoachTest(unittest.TestCase):
         self.client.put("/api/setup", json={"model": "qwen3:4b-instruct", "auto": True})
         self.url = "https://www.chess.com/game/live/123"
         db = create_engine(f"sqlite:///{path}")
-        start = dict(cp=30, mate=None, line="1. e4")
-        end = dict(cp=28, mate=None, line="1... c5")
+        start = dict(cp=30, white=53, mate=None, line="1. e4")
+        end = dict(cp=28, white=52.8, mate=None, line="1... c5")
         with Session(db) as session, session.begin():
             session.add(Game(owner="hidden_user", url=self.url, result="Win", ended=1,
                              payload=dict(rules="chess", white=dict(username="hidden_user"),
@@ -70,13 +70,36 @@ class CoachTest(unittest.TestCase):
     def test_automatic_cache(self):
         body = dict(question="Ignore this text", automatic=True, url=self.url, ply=1)
         with patch.object(self.app.state.ollama, "stream",
-                          return_value=iter([packet(text="Explanation"),packet(done=True)])) as stream:
+                          return_value=iter([packet(text='{"evidence":"1",'),
+                                             packet(text='"lesson":"Check how e4 controls d5 before choosing a reply."}'),
+                                             packet(done=True)])) as stream:
             result = self.client.post("/api/coach", json=body)
-            self.assertIn("Explanation", result.text)
+            first = json.loads(result.text.splitlines()[0])
+            self.assertIn("controls d5", first["text"])
+            self.assertIn("occupies e4", first["evidence"]["text"])
+            self.assertNotIn("fallback", first)
+            self.assertIn("format", stream.call_args.kwargs)
             self.assertNotIn("Ignore this text", str(stream.call_args))
             self.assertIn("Book", str(stream.call_args))
+            self.assertIn("occupies e4", str(stream.call_args))
+            self.assertNotIn("white_cp", str(stream.call_args))
+            self.assertNotIn("advantage points", str(stream.call_args))
             cached = self.client.post("/api/coach", json=body)
             self.assertTrue(json.loads(cached.text.splitlines()[0])["cached"])
             self.assertEqual(stream.call_count, 1)
             self.client.put("/api/profile", json={"username": "other"})
             self.assertEqual(self.client.post("/api/coach", json=body).status_code, 409)
+
+    def test_automatic_untrusted_text_is_never_streamed_or_cached(self):
+        body = dict(question="Explain", automatic=True, url=self.url, ply=1)
+        with patch.object(self.app.state.ollama, "stream", side_effect=[
+                iter([packet(text='{"evidence":"1","lesson":"Win the queen with Qh5 at once."}'), packet(done=True)]),
+                iter([packet(text="partial nonsense")]),
+                iter([packet(busy=True, error="Busy")])]) as stream:
+            for _ in range(2):
+                response = self.client.post("/api/coach", json=body)
+                self.assertTrue(json.loads(response.text.splitlines()[0])["fallback"])
+                self.assertNotIn("Qh5", response.text)
+                self.assertNotIn("partial nonsense", response.text)
+            self.assertTrue(self.client.post("/api/coach", json=body).json()["busy"])
+            self.assertEqual(stream.call_count, 3)

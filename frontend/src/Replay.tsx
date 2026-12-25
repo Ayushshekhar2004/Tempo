@@ -1,4 +1,7 @@
 import { apiFetch } from "./session";
+import { Caption, overlay, pathDiagram } from "./Diagram";
+import { Retry } from "./Retry";
+import { Comparison } from "./Comparison";
 import { Coach, AutoExplanation } from "./Coach";
 import { useState, useEffect, useRef } from "react";
 import { Chessboard } from "react-chessboard";
@@ -86,6 +89,8 @@ function Player({ game, line }: { game: ReplayGame; line: Line }) {
   const { moves, headers, start, clocks } = line;
   const total = moves.length;
   const [ply, setPly] = useState(game.ply ?? 0);
+  const [mode, setMode] = useState<"replay" | "retry" | "compare">("replay");
+  const [visual, setVisual] = useState<"idea" | "engine" | "off">("idea");
   const [playing, play] = useState(false);
   const review = useReview(game.url, !!ply && !playing);
   const report = review.state?.report;
@@ -127,8 +132,9 @@ function Player({ game, line }: { game: ReplayGame; line: Line }) {
     el.scrollTop = active
       ? active.offsetTop - el.clientHeight / 2 + active.offsetHeight / 2
       : 0;
-  }, [ply, report, playing]);
+  }, [ply, report, playing, mode]);
   useEffect(() => {
+    if (mode !== "replay") return;
     function key(e: KeyboardEvent) {
       if (
         e.ctrlKey ||
@@ -197,9 +203,55 @@ function Player({ game, line }: { game: ReplayGame; line: Line }) {
       </div>
     );
   }
+  const comparison = report?.grades[ply - 1]?.comparison;
+  function openMode(value: typeof mode) {
+    play(false);
+    select("");
+    setHint("");
+    setMode(value);
+  }
+  if (mode === "retry" && comparison && last) {
+    return (
+      <Retry
+        cached={comparison}
+        fen={last.before}
+        ply={ply}
+        url={game.url}
+        close={() => openMode("replay")}
+        compare={() => openMode("compare")}
+      />
+    );
+  }
+  if (mode === "compare" && comparison && last) {
+    return (
+      <Comparison
+        cached={comparison}
+        url={game.url}
+        ply={ply}
+        fen={last.before}
+        black={black}
+        flip={() => flip(!black)}
+        close={() => openMode("replay")}
+      />
+    );
+  }
+  const engine = arrow
+    ? pathDiagram(arrow, "Best now · " + position?.best)
+    : undefined;
+  const idea = comparison?.lines[0].diagram;
+  const views = { idea, engine, off: undefined };
+  const active =
+    visual === "off" || views[visual]
+      ? visual
+      : idea
+        ? "idea"
+        : engine
+          ? "engine"
+          : "off";
+  const diagram = playing || selected ? undefined : views[active];
+  const drawing = overlay(diagram);
   return (
     <>
-      {" "}
       <div className="replay">
         <section className="min-w-0">
           {player(!black)}
@@ -209,22 +261,13 @@ function Player({ game, line }: { game: ReplayGame; line: Line }) {
               <Chessboard
                 options={{
                   id: "replay",
-                  arrows:
-                    arrow && !playing
-                      ? [
-                          {
-                            startSquare: arrow.slice(0, 2),
-                            endSquare: arrow.slice(2, 4),
-                            color: "rgba(13, 107, 185, .8)",
-                          },
-                        ]
-                      : [],
+                  arrows: drawing.arrows,
                   position: last?.after ?? start,
                   boardOrientation: black ? "black" : "white",
                   boardStyle: { borderRadius: "10px", overflow: "hidden" },
                   lightSquareStyle: { backgroundColor: "#f5e9cd" },
                   darkSquareStyle: { backgroundColor: "#64917b" },
-                  squareStyles: styles,
+                  squareStyles: { ...styles, ...drawing.styles },
                   allowDragging: !!next && !playing,
                   animationDurationInMs: 140,
                   onPieceDrop: ({ sourceSquare, targetSquare }) =>
@@ -249,6 +292,42 @@ function Player({ game, line }: { game: ReplayGame; line: Line }) {
             </div>
           </div>
           {player(black)}
+          {report && !playing && (
+            <div className="space-y-1">
+              <div
+                className="flex gap-1 text-xs"
+                role="group"
+                aria-label="Board annotations"
+              >
+                {(["idea", "engine", "off"] as const).map((value) => (
+                  <button
+                    key={value}
+                    aria-pressed={active === value}
+                    disabled={value !== "off" && !views[value]}
+                    className={
+                      "rounded-lg px-3 py-1.5 font-semibold " +
+                      (active === value
+                        ? "bg-[#185741] text-white"
+                        : "bg-white")
+                    }
+                    onClick={() => {
+                      select("");
+                      setVisual(value);
+                    }}
+                  >
+                    {
+                      { idea: "Move idea", engine: "Best now", off: "Off" }[
+                        value
+                      ]
+                    }
+                  </button>
+                ))}
+              </div>
+              <div className="min-h-10">
+                {diagram && <Caption diagram={diagram} />}
+              </div>
+            </div>
+          )}
         </section>
         <section className="rounded-2xl bg-white flex flex-col min-w-0 overflow-hidden border border-black/5">
           <div className="p-5 pb-3">
@@ -273,6 +352,8 @@ function Player({ game, line }: { game: ReplayGame; line: Line }) {
             ply={ply}
             total={total}
             san={last?.san}
+            compare={playing ? undefined : () => openMode("compare")}
+            retry={playing ? undefined : () => openMode("retry")}
             go={go}
           />
           {report && ply > 0 && !playing && (
@@ -281,6 +362,10 @@ function Player({ game, line }: { game: ReplayGame; line: Line }) {
               ply={ply}
               url={game.url}
               reason={report.grades[ply - 1].reason}
+              ideas={report.grades[ply - 1].ideas}
+              tactics={report.grades[ply - 1].tactics}
+              strategy={report.grades[ply - 1].strategy}
+              structure={report.grades[ply - 1].structure}
             />
           )}
           <div className="moves bg-[#f3f6f1] py-2 text-xs font-semibold">

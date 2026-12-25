@@ -16,8 +16,10 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session, Mapped, mapped_column
 from sqlalchemy.dialects.sqlite import insert
 
+from . import evidence
 from .archive import Base, Game
 from .classification import decorate
+from .comparison import coach_evidence
 from .insights import patterns, phase
 
 from .paths import HOME
@@ -27,15 +29,14 @@ Answer the chess question directly in under 110 words. Use plain text, without a
 Never invent a move, tactic, causal explanation or statistic. If evidence is missing, say so.
 Only quote moves from the provided engine lines or played move. A suggested line is hypothetical.
 Distinguish the player's moves from their opponent's. Positive centipawns favor White.
-If explaining a move, identify the mover and use the concrete engine evidence.
+For a move question, use key_evidence first. Name a specific piece, square or reply and why it
+matters. Compare the game move with the alternative when supported. Label any hypothetical reply.
+If the evidence cannot explain a score difference, say so. Do not invent the engine’s reasoning.
+Comparison variations are hypothetical after the first played move. Material change counts only
+the displayed plies, may precede a recapture and is not an evaluation or guaranteed gain.
 A move can attack a piece without winning it. Never assume the opponent played the top reply.
 For practice priorities use the supplied priority, its rate and one recurring tactic.
 Treat recurring patterns as clues. Give one useful practice action. No Markdown headings or tables."""
-
-
-AUTO_PROMPT = """In two short sentences (at most 45 words), explain why the played move
-received this classification. Use the supplied reason and one concrete fact. Name the mover.
-Use only supplied notation. For Book moves explain the opening idea. No introduction."""
 
 
 class Explanation(Base):
@@ -126,7 +127,7 @@ class Ollama:
                 time.sleep(.2)
         raise ValueError("Ollama is unavailable. Check the local setup and retry.")
 
-    def stream(self, messages, model=MODEL):
+    def stream(self, messages, model=MODEL, *, format=None):
         if not self.lock.acquire(blocking=False):
             yield packet(busy=True, error="The coach is answering another question. Please retry.")
             return
@@ -135,6 +136,9 @@ class Ollama:
                 self.ready(client, model)
                 body = dict(model=model, think=False, messages=messages, stream=True, keep_alive="2m",
                             options=dict(num_ctx=4096, num_predict=320, temperature=0.2))
+                if format:
+                    body["format"] = format
+                    body["options"].update(num_predict=110, temperature=0)
                 try:
                     yield from self.generate(client, body)
                 except httpx.HTTPStatusError as exc:
@@ -237,7 +241,9 @@ def decision(game, report, ply):
         data.update(mover="white" if prev.turn else "black", played=node.san(),
                     phase=phase(prev), move_number=prev.fullmove_number,
                     best_instead=before["line"], previous_white_cp=before["cp"],
-                    previous_mate=before["mate"], classification=grade["label"], reason=grade["reason"])
+                    previous_mate=before["mate"], classification=grade["label"], board_changes=grade["ideas"],
+                    comparison=coach_evidence(grade["comparison"]),
+                    strategy=grade["strategy"][:3], structure=grade["structure"][:3], tactics=grade["tactics"][:3])
         if grade["severity"] in ("Mistake", "Blunder"):
             data["possible_patterns"] = list(patterns(prev, node.move, before, now, None))
     return data
@@ -247,26 +253,49 @@ def register_coach(app, db, user, insights, review_model, version):
     ollama = Ollama()
     app.state.ollama = ollama
 
-    def explain(key, ply, messages, model):
-        digest = hashlib.sha256((model + json.dumps(messages)).encode()).hexdigest()
+    def explain(key, ply, facts, model):
+        items = evidence.evidence_for(facts)
+        if not items:
+            yield packet(fallback=True, text="No additional board evidence for this move.")
+            yield packet(done=True)
+            return
+        messages, schema = evidence.prompt(facts, items)
+        digest = hashlib.sha256(json.dumps([model, messages, schema]).encode()).hexdigest()
         with Session(db) as session:
             row = session.get(Explanation, (*key, ply))
-            if row and row.fingerprint == digest:
-                yield packet(text=row.answer, cached=True)
-                yield packet(done=True)
-                return
-        answer = ""
-        for line in ollama.stream(messages, model):
+            cached = (evidence.checked(row.answer, items, facts["played"])
+                      if row and row.fingerprint == digest else None)
+        if cached:
+            yield packet(**cached, cached=True)
+            yield packet(done=True)
+            return
+
+        # Keep partial output private until the entire structured response passes.
+        raw = ""
+        for line in ollama.stream(messages, model, format=schema):
             chunk = json.loads(line)
-            answer += chunk.get("text", "")
-            if chunk.get("done") and answer.strip():
-                with db.begin() as conn:
-                    stmt = insert(Explanation).values(owner=key[0], url=key[1], ply=ply,
-                                                      fingerprint=digest, answer=answer)
-                    conn.execute(stmt.on_conflict_do_update(
-                        index_elements=["owner", "url", "ply"],
-                        set_={"fingerprint": digest, "answer": answer}))
-            yield line
+            if chunk.get("error"):
+                yield line
+                return
+            raw += chunk.get("text", "")
+            if len(raw) > 2048:
+                break
+            if not chunk.get("done"):
+                continue
+            result = evidence.checked(raw, items, facts["played"])
+            if not result:
+                break
+            with db.begin() as conn:
+                stmt = insert(Explanation).values(owner=key[0], url=key[1], ply=ply,
+                                                  fingerprint=digest, answer=raw)
+                conn.execute(stmt.on_conflict_do_update(
+                    index_elements=["owner", "url", "ply"],
+                    set_={"fingerprint": digest, "answer": raw}))
+            yield packet(**result)
+            yield packet(done=True)
+            return
+        yield packet(fallback=True, text=items[0]["text"], evidence=items[0])
+        yield packet(done=True)
 
     @app.post("/api/coach")
     def coach(request: Request):
@@ -285,13 +314,14 @@ def register_coach(app, db, user, insights, review_model, version):
                 review = session.get(review_model, key)
                 if not game or not review or review.report["version"] != version:
                     raise HTTPException(409, "Run Stockfish on this game first.")
-                facts = decision(game, decorate(game.payload["pgn"], review.report), request.ply)
-        messages = [{"role": "system", "content": SYSTEM + "\nReview data: " + json.dumps(facts)}]
+                facts = decision(game, decorate(game.payload["pgn"], review.report, selected_ply=request.ply), request.ply)
         if request.automatic:
-            messages.append({"role": "user", "content": AUTO_PROMPT})
-            return StreamingResponse(explain(key, request.ply, messages, model),
+            return StreamingResponse(explain(key, request.ply, facts, model),
                                      media_type="application/x-ndjson",
                                      headers={"Cache-Control": "no-store"})
+        if request.url and request.ply:
+            facts["key_evidence"] = evidence.evidence_for(facts)
+        messages = [{"role": "system", "content": SYSTEM + "\nReview data: " + json.dumps(facts)}]
         for exchange in request.history:
             messages.append({"role": "user", "content": exchange.question})
             messages.append({"role": "assistant", "content": exchange.answer[:800]})

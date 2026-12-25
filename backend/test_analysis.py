@@ -50,8 +50,28 @@ class ReviewTests(unittest.TestCase):
                 self.assertEqual(report["grades"][2]["label"], "Blunder")
                 self.assertEqual(report["positions"][-1]["white"], 0)
                 self.assertEqual(len(report["positions"]), 5)
+                comp = report["grades"][2]["comparison"]
+                self.assertEqual(comp["lines"][0]["consequence"], "Black delivers mate with Qh4#.")
+                self.assertIn("prevents that immediate mate", comp["contrast"])
+                path_compare = "/api/review/compare"
+                for attempt in ("g2g5", "e7e5", "0000", "not-a-move"):
+                    retry = c.post(path_compare, params=dict(url=url, ply=3, attempt=attempt))
+                    self.assertEqual(retry.status_code, 422)
+                with patch("backend.comparison.deeper_comparison", return_value={"lines": []}) as search:
+                    c.post(path_compare, params=dict(url=url, ply=3, attempt="a2a3")).raise_for_status()
+                    self.assertEqual(search.call_args.args[2].uci(), "a2a3")
+                for ply in (0, 5):
+                    self.assertEqual(c.post(path_compare, params=dict(url=url, ply=ply)).status_code, 422)
+                with patch("backend.comparison.deeper_comparison", side_effect=TimeoutError):
+                    self.assertEqual(c.post(path_compare, params=dict(url=url, ply=3)).status_code, 503)
+                deep = c.post(path_compare, params=dict(url=url, ply=3))
+                deep.raise_for_status()
+                self.assertGreaterEqual(len(deep.json()["lines"]), 3)
+                self.assertEqual(deep.json()["lines"][0]["steps"][0]["san"], "g4")
+                self.assertEqual(c.get("/api/review", params=params).json()["report"], report)
             with TestClient(create_app(path)) as c, patch("backend.analysis.analyse") as run:
                 self.assertEqual(c.post("/api/review", params=params).json()["report"], report)
                 run.assert_not_called()
                 c.put("/api/profile", json={"username": "other"})
                 self.assertEqual(c.get("/api/review", params=params).status_code, 404)
+                self.assertEqual(c.post("/api/review/compare", params=dict(url=url, ply=3)).status_code, 404)

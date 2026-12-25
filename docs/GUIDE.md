@@ -16,6 +16,46 @@ Install Stockfish 19 from setup. For a manual installation, download [Stockfish]
 - Tempo uses a custom advantage scale, not calibrated human win odds. For White it is 100 / (1 + exp(-centipawns / 250)). Black gets the complement. Forced wins by mate score 100 for the winner and 0 for the loser. Board draws score 50.
 - Loss is the decrease in the mover's advantage, floored at zero. Matching the top engine move scores Best with no loss. Otherwise losses of 20 or more points are blunders (??), 10 to under 20 mistakes (?), 5 to under 10 inaccuracies (?!), and smaller losses Good. Each side's accuracy is the mean of 100 × exp(-loss / 25) across its moves. This is independent of Chess.com's proprietary scoring.
 
+### Visual cues and retries
+
+Pause on a reviewed move. **Move idea** highlights one feature of the position. Red arrows show attacks, green shows support and purple shows central control. Amber marks a square to inspect or traces the move when no specific motif is detected. **Best now** shows Stockfish’s next move in blue. **Off** clears the annotations.
+
+Choose **Retry move** to rewind one move and hide the solution. Drag a piece, select two squares or type a move such as Nf3 or g1f3. A hint reveals the starting square. The target is the saved Stockfish choice. For a different legal move, **Check my move** runs a fresh local search that may rank moves differently. Returning to the game restores the original position and leaves scores and training progress unchanged.
+
+### Compare moves
+
+Pause on a reviewed move and choose **Compare**. Both lines start before the selected move. The saved comparison uses Stockfish’s evaluation before the move for its first choice, and the position after the game move for the played score. These are independent searches and can disagree. When the moves match, Tempo shows one line. Scores are from White’s perspective. A positive score favors White.
+
+Select a move card, then step through the continuation with the arrows, Home, End or a move in the line. After the first move, switch between **Show idea** and **Show reply** when available. Later positions show the next move when the line continues. Only the first move in the Played line is taken from the game. The material count shows how much the original mover has gained or lost since the starting position. It can change again at the next capture. **Return to game** or Escape restores the original move.
+
+**Search up to 3 options** runs a separate local Stockfish MultiPV search with one thread and 64 MiB hash. It targets depth 17 within three seconds. If the played move falls outside those results, a separate search evaluates it for up to 1.5 seconds. New results show up to seven half-moves and apply only to the comparison view. They do not change stored grades, accuracy, or coaching. The saved comparison works without running Stockfish again.
+
+### Why a move matters
+
+Pause on a reviewed move to see up to two observations from the board. Tempo checks the first ten moves for opening habits such as development and repeated moves. It also compares square coverage, defenders, bishop diagonals, rook files, knight outposts and castling paths. Clearing the path does not guarantee that castling is legal. A change in reach counts squares along unobstructed lines and does not imply that every destination is safe.
+
+These observations explain what changed. They cannot prove which factor determined the engine score. Expand **Why this grade?** for the grading rule. When no observation applies, Tempo shows the grade explanation directly. These notes work with AI off and are computed when opening a review, including previously analyzed games.
+
+### Tactical explanations
+
+Replay labels the move you made **Played**. After an inaccuracy, mistake or blunder, **Possible reply** shows what the opponent could play next, and **Alternative** shows what Stockfish preferred before the move. Expand **More about this move** for secondary tactics and positional observations.
+
+Tempo checks for forks, pins, skewers, x-rays, discovered attacks, double checks, exposed targets, restricted escapes and mating patterns. A piece with no safe direct escape may still be saved by blocking or counterattacking. Short lines for removing a defender, overload, deflection, decoy and intermediate checks are examples from the saved engine analysis. They do not guarantee a forced win. A sacrifice is shown for moves already graded Brilliant.
+
+### Pawn structure and king safety
+
+Tempo compares both sides before and after a move. It highlights new passed pawns, changes to pawn islands, doubled or isolated pawns, pawn breaks, chains and flank majorities. A backward pawn candidate trails its neighbors and has an empty advance square controlled by an opposing pawn. A connected pair of passers must be on adjacent files and no more than one rank apart. A passed pawn can still be stopped by pieces.
+
+King safety notes cover castling rights, the original pawn shield, open files, enemy pressure and safe empty escape squares near the home rank. An escape square must be clear of enemy attacks after the king vacates its current square. Shield changes and open files are observations, not verdicts. Expand **More about this move** to see secondary effects. Insights counts recurring changes that coincide with mistakes or blunders.
+
+### Strategy and endgames
+
+Replay shows how a proposed exchange changes material, what counterplay remains and when a piece becomes more active. A proposed recapture comes from the stored Stockfish line. Material counts use 1 for a pawn, 3 for a knight or bishop, 5 for a rook and 9 for a queen. An equal trade can still change the game’s outcome.
+
+In endgames, look for king activity, opposition, triangulation, blockades, rooks behind passed pawns and promotion races. Push counts assume neither player interferes. A wrong-colored bishop cannot cover its rook pawn’s promotion corner. Tempo only calls that ending drawn when the defending king is already in the corner and no other pieces remain.
+
+With just two kings and one pawn, Tempo solves the position locally for best play. It can identify a change from win to draw, a lost draw or a position where having to move hurts. These theoretical results ignore repetition and move-count claims. They supplement the original Stockfish score and never change accuracy. Other endings use board observations and engine lines.
+
 ## Insights
 
 From Game history choose **Insights**. Select the latest 10, 25, 50 or all saved standard games. **Analyze** processes only missing reviews in the selected range, newest first, sharing the single Stockfish worker with individual reviews. Keep the server running. You can navigate away. **Stop after game** saves the current review before stopping. After a restart, select the range and run analysis again to pick up remaining games. Completed reviews stay in SQLite.
@@ -24,7 +64,7 @@ Only the active player's decisions in reviewed games count. Accuracy averages th
 
 Patterns require mistakes or blunders in at least two distinct games. The app lists tactical and clock patterns before phase summaries. Examples show up to three distinct games with the largest evaluation losses. Click one to see the position after the error. Select **Best was** in replay to see the alternative.
 
-Treat these as practice suggestions. A missed capture means Stockfish preferred a capture to a non-capture. A fork means the best reply moves a knight to attack at least two kings, queens or rooks. An undefended piece means the best reply captures a minor or major piece with no geometric defender. These replies may differ from what the opponent played. Mate flags use the engine's reported mating lines. Time flags use the player's previous recorded clock under 30 seconds. Patterns can overlap and don't establish the cause of a loss.
+Treat these as practice suggestions. A missed capture means Stockfish preferred a capture to a non-capture. A fork means one piece attacks two or more opposing non-pawns. Insights checks both suggested alternatives and possible replies, including pins, skewers and discovered attacks. An undefended piece means the best reply captures a minor or major piece with no geometric defender. These replies may differ from what the opponent played. Mate flags use the engine's reported mating lines. Time flags use the player's previous recorded clock under 30 seconds. Patterns can overlap and don't establish the cause of a loss.
 
 ## Local coaching
 
@@ -48,7 +88,9 @@ For the older 0.10 beta only, install [Ollama](https://ollama.com/download) sepa
 
 Choose a move from the list or navigate to it with the controls or keyboard. For an unreviewed game, selecting a move starts a whole-game Stockfish review. If another review is active, keep the replay open while Tempo waits. On reviewed games the grade and reason appear immediately. With automatic explanations enabled, pause on the move for about half a second to start Qwen. Explanations pause during autoplay. Scroll inside the explanation for longer answers.
 
-Automatic explanations are saved in the local SQLite database by player, game and move. Returning to a position reuses the answer when the model tag, prompt and evidence match. Manual chat is still temporary. Use Retry if local inference fails. Stockfish and the grade remain usable without Qwen.
+Tempo immediately shows board observations. Qwen selects one of up to three evidence items and writes a short coaching tip. Open **Evidence** below the tip to see its source. For a possible reply or an alternative, use **Compare** to play through the line. The local checks screen the complete tip for unsupported notation, squares, pieces, tactical terms and numbers. They cannot prove every statement. If a check fails, only Tempo’s evidence is shown. Manual chat streams separately and is not subject to these checks.
+
+Accepted automatic explanations are saved in the local SQLite database by player, game and move. Returning to a position reuses the answer when the model tag, prompt and evidence match. Manual chat is still temporary. Use Retry if local inference fails. Stockfish and the grade remain usable without Qwen.
 
 These labels are Tempo heuristics. They use the existing review and preserve accuracy, mistake counts and blunder navigation.
 

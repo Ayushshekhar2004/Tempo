@@ -1,3 +1,4 @@
+import type { Tactic, StructureNote } from "./Review";
 import { apiFetch } from "./session";
 import { DeviceContext } from "./Setup";
 import { useContext, useEffect, useRef, useState } from "react";
@@ -6,11 +7,18 @@ import { MessagesSquare, Send, Square } from "lucide-react";
 type Turn = { question: string; answer: string };
 type Context = { url?: string; ply?: number; limit?: number; label: string };
 
+type Support = {
+  evidence?: { source: string; text: string };
+  fallback?: boolean;
+  cached?: boolean;
+};
+
 class Busy extends Error {}
 async function streamAnswer(
   body: object,
   signal: AbortSignal,
   onText: (value: string) => void,
+  onSupport?: (support: Support) => void,
 ) {
   const response = await apiFetch("/api/coach", {
     method: "POST",
@@ -43,6 +51,7 @@ async function streamAnswer(
       if (packet.busy) throw new Busy(packet.error);
       if (packet.error) throw Error(packet.error);
       if (packet.text) {
+        onSupport?.(packet);
         answer += packet.text;
         onText(answer);
       }
@@ -54,21 +63,57 @@ async function streamAnswer(
   return answer;
 }
 
+function TacticalNote({ tactic }: { tactic: Tactic }) {
+  const context = { Played: "Played", Reply: "Possible reply", Alternative: "Alternative" };
+  return (
+    <p>
+      <b>{context[tactic.source]} · {tactic.kind}</b> {tactic.text}
+    </p>
+  );
+}
+
 export function AutoExplanation({
   url,
   ply,
   reason,
+  ideas,
+  tactics,
+  structure,
+  strategy,
 }: {
   url: string;
   ply: number;
   reason: string;
+  ideas: string[];
+  tactics: Tactic[];
+  structure: StructureNote[];
+  strategy: StructureNote[];
 }) {
+  const secondary = new Set(["Pawn chain", "Pawn islands", "Pawn majority", "Pawn tension"]);
+  const verdict = ["Stalemate", "Insufficient material", "Win becomes draw", "Draw becomes loss",
+    "Pawn ending", "Zugzwang", "Wrong-colored bishop"].includes(strategy[0]?.kind);
+  const showTactic = tactics.length > 0 && !verdict;
+  const notes = [...strategy, ...structure];
+  const shield = notes[0]?.kind === "Pawn shield" && notes[1]?.kind === "Escape square";
+  const leading = showTactic || (ideas.length && secondary.has(notes[0]?.kind)) ? 0 : shield ? 2 : 1;
+  const visible = notes.slice(0, leading);
+  const more = notes.slice(leading);
+  const extraTactics = tactics.slice(showTactic ? 1 : 0);
+  const showIdeas = !showTactic && !visible.length;
+  const renderNote = (n: StructureNote) => (
+    <p key={n.kind + n.side}><b>{n.kind} · </b>{n.text}</p>
+  );
   const auto = useContext(DeviceContext)?.settings.auto;
   const [answer, setAnswer] = useState("");
+  const [support, setSupport] = useState<Support>();
+  const evidenceFirst = auto && support?.evidence && !ideas.length && !tactics.length && !notes.length;
   const [error, setError] = useState("");
   const [attempt, retry] = useState(0);
   useEffect(() => {
     if (!auto) return;
+    setAnswer("");
+    setSupport(undefined);
+    setError("");
     const controller = new AbortController();
     let timer: number,
       retries = 0;
@@ -77,7 +122,8 @@ export function AutoExplanation({
         await streamAnswer(
           { url, ply, automatic: true, question: "Explain" },
           controller.signal,
-          setAnswer,
+          (value) => { if (!controller.signal.aborted) setAnswer(value); },
+          (value) => { if (!controller.signal.aborted) setSupport(value); },
         );
       } catch (e) {
         if (controller.signal.aborted) return;
@@ -96,29 +142,52 @@ export function AutoExplanation({
   }, [url, ply, attempt, auto]);
   return (
     <div className="auto-note" aria-label="Move explanation" tabIndex={0}>
-      <b>Tempo · </b>
-      {reason}
+      {evidenceFirst && support?.evidence ? (
+        <p><b>{support.evidence.source} · </b>{support.evidence.text}</p>
+      ) : showTactic ? (
+        <TacticalNote tactic={tactics[0]} />
+      ) : visible.length ? visible.map(renderNote) : (
+        <><b>Tempo · </b>{ideas.length ? ideas.join(" ") : reason}</>
+      )}
+      {(more.length > 0 || (!showIdeas && ideas.length > 0) || extraTactics.length > 0) && (
+        <details className="mt-1">
+          <summary className="cursor-pointer font-semibold">More about this move</summary>
+          {extraTactics.map((t) => (
+            <TacticalNote key={t.source + t.kind} tactic={t} />
+          ))}
+          {more.map(renderNote)}
+          {!showIdeas && ideas.length > 0 && <p>{ideas.join(" ")}</p>}
+        </details>
+      )}
       {auto && (
-        <p className="mt-1">
-          <b>Qwen · </b>
+        <div className="mt-1" aria-live="polite">
           {error ? (
             <>
               {error}{" "}
-              <button
-                className="underline"
-                onClick={() => {
-                  setError("");
-                  setAnswer("");
-                  retry((n) => n + 1);
-                }}
-              >
-                Retry
-              </button>
+              <button className="underline" onClick={() => retry((n) => n + 1)}>Retry</button>
             </>
+          ) : support?.fallback ? (
+            <p className="text-xs">
+              {support.evidence ? "Showing Tempo’s evidence only." : answer}
+            </p>
           ) : (
-            answer || "Preparing explanation…"
+            <p><b>Qwen · </b>{answer || "Preparing a coaching tip…"}</p>
           )}
-        </p>
+          {support?.evidence && !evidenceFirst && (
+            <details open={support.fallback} className="mt-1 text-xs leading-5">
+              <summary className="cursor-pointer font-semibold">
+                Evidence · {support.evidence.source}
+              </summary>
+              {support.evidence.text}
+            </details>
+          )}
+        </div>
+      )}
+      {(evidenceFirst || ideas.length > 0 || tactics.length > 0 || notes.length > 0) && (
+        <details className="mt-1 text-xs">
+          <summary className="cursor-pointer font-semibold">Why this grade?</summary>
+          {reason}
+        </details>
       )}
     </div>
   );

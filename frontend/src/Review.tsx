@@ -1,3 +1,4 @@
+import type { ComparisonData } from "./Comparison";
 import { apiFetch } from "./session";
 import { useState, useEffect } from "react";
 
@@ -9,9 +10,24 @@ type Position = {
   arrow: string | null;
   line: string;
 };
+export type Tactic = {
+  kind: string;
+  source: "Played" | "Reply" | "Alternative";
+  text: string;
+};
+export type StructureNote = {
+  kind: string;
+  side: "white" | "black";
+  text: string;
+};
 type Grade = {
+  comparison: ComparisonData | null;
+  strategy: StructureNote[];
+  structure: StructureNote[];
+  tactics: Tactic[];
   label: string;
   reason: string;
+  ideas: string[];
   severity: string;
   loss: number;
   accuracy: number;
@@ -121,12 +137,16 @@ export function ReviewPanel({
   ply,
   total,
   san,
+  compare,
+  retry,
   go,
 }: {
   review: ReturnType<typeof useReview>;
   ply: number;
   total: number;
   san?: string;
+  compare?: () => void;
+  retry?: () => void;
   go: (n: number) => void;
 }) {
   const { state, error, run } = review;
@@ -182,13 +202,29 @@ export function ReviewPanel({
             {san} · {grade.label}
             {grade.label === "Miss" ? " (" + grade.severity + ")" : ""}
           </b>
-          {before.best !== san && (
+          {before.best && before.best !== san && (
             <button
               className="underline ml-2"
               title="See the position before this move"
               onClick={() => go(ply - 1)}
             >
               Best was {before.best}
+            </button>
+          )}
+          {retry && grade.comparison && (
+            <button
+              className="ml-2 rounded-md border border-[#185741] px-2 py-1 text-xs font-semibold"
+              onClick={retry}
+            >
+              Retry move
+            </button>
+          )}
+          {compare && grade.comparison && (
+            <button
+              className="ml-2 rounded-md bg-[#185741] text-white px-2 py-1 text-xs font-semibold"
+              onClick={compare}
+            >
+              Compare
             </button>
           )}
         </div>

@@ -6,10 +6,50 @@ from statistics import mean
 import chess
 import chess.pgn
 
+from .tactics import analyze_tactics
+from .structure import structure_notes
+from .strategy import strategy_notes, ending
+
+STRUCTURE_PATTERNS = {
+    "Doubled pawns": "Doubled pawns after errors",
+    "Isolated pawn": "Isolated pawns after errors",
+    "Pawn shield": "Pawn cover changed near the king",
+    "No flight square": "King lost its last empty escape square",
+    "Open king file": "King on a newly exposed file",
+}
+
+STRATEGY_PATTERNS = {
+    "Simplifying ahead": "Trading while ahead",
+    "Simplifying behind": "Trading while behind",
+    "Counterplay": "Opponent checks after a capture",
+    "Promotion race": "Pawn race decisions",
+    "Stalemate": "Stalemate after an error",
+    "Win becomes draw": "Lost pawn ending wins",
+    "Draw becomes loss": "Lost pawn ending draws",
+}
+
 TIPS = {
+    "Trading while ahead": "Before exchanging, check the resulting pawn structure and whether the opponent can force a draw.",
+    "Trading while behind": "Compare keeping pieces for counterplay with defending the simplified position.",
+    "Opponent checks after a capture": "Before taking material, calculate every check your opponent has in reply.",
+    "Pawn race decisions": "Count pushes for both sides, then look for checks, captures and king interceptions.",
+    "Stalemate after an error": "When the opponent has little material left, check for a legal reply before your move.",
+    "Lost pawn ending wins": "Compare moving the king with pushing the pawn. Check who will have the opposition.",
+    "Lost pawn ending draws": "Keep the king near the promotion square and check the opposition before stepping aside.",
+    "Doubled pawns after errors": "Compare recaptures. Does the open file or extra central control compensate for doubled pawns?",
+    "Isolated pawns after errors": "Check which pawn loses support after an exchange and which piece can defend it.",
+    "Pawn cover changed near the king": "Before pushing a shield pawn, compare escape squares with possible checks.",
+    "King lost its last empty escape square": "Check for back-rank threats and ways to give your king room.",
+    "King on a newly exposed file": "Look for enemy rooks and queens that could use the open file.",
+    "Opponent gained a passed pawn": "Check whether you can block the passer or stop the exchange that creates it.",
     "Allowed forced mate": "Before moving, list every check your opponent could play. Check escape squares and defenders.",
     "Missed forced mate": "Start with forcing checks. Calculate the strongest defense before choosing a quieter move.",
     "Undefended piece available": "After choosing a move, check which of your pieces will be undefended. Look for captures that win a piece.",
+    "Missed a fork": "Check every forcing move for a second target before choosing a single attack.",
+    "Allowed a fork": "Look for a square from which one opposing piece could attack two of your pieces.",
+    "Allowed a pin": "Check whether your king or queen lines up with another piece on an enemy bishop, rook or queen’s line.",
+    "Allowed a skewer": "Before moving, look behind your king and queen for a second exposed target.",
+    "Allowed a discovered attack": "Look one piece behind each enemy blocker. What line opens when it moves?",
     "Allowed a knight fork": "Check whether an opposing knight can attack two rooks, queens or kings on its next move.",
     "Missed a capture": "List checks and captures before playing. Calculate the recapture and compare material afterward.",
     "Errors under 30 seconds": "Practice with an increment and reserve time for the last ten moves. Check threats before each quick reply.",
@@ -21,10 +61,7 @@ PHASES = ["Early", "Middle-game", "Endgame"]
 
 
 def phase(board):
-    material = sum(value * len(board.pieces(piece, color))
-                   for piece, value in [(2, 3), (3, 3), (4, 5), (5, 9)]
-                   for color in chess.COLORS)
-    if material <= 20:
+    if ending(board):
         return "Endgame"
     return "Early" if board.fullmove_number <= 10 else "Middle-game"
 
@@ -39,20 +76,45 @@ def patterns(board, move, before, after, seconds):
         yield "Errors under 30 seconds"
     if before["arrow"] and board.is_capture(chess.Move.from_uci(before["arrow"])) and not board.is_capture(move):
         yield "Missed a capture"
-    if not after["arrow"]:
-        return
-    reply = chess.Move.from_uci(after["arrow"])
-    trial = board.copy(stack=False)
-    trial.push(move)
-    victim = trial.piece_type_at(reply.to_square)
-    if victim in (2, 3, 4, 5) and not trial.is_attacked_by(white, reply.to_square):
-        yield "Undefended piece available"
-    if trial.piece_type_at(reply.from_square) == chess.KNIGHT:
-        trial.push(reply)
-        targets = [sq for sq in trial.attacks(reply.to_square)
-                   if trial.color_at(sq) == white and trial.piece_type_at(sq) in (4, 5, 6)]
-        if len(targets) >= 2:
-            yield "Allowed a knight fork"
+    seen = set()
+    findings = analyze_tactics(board, move, before, after, "Mistake")
+    forks = {"Knight fork", "Fork"}
+    played_fork = any(t["source"] == "Played" and t["kind"] in forks for t in findings)
+    for item in findings:
+        source, kind = item["source"], item["kind"]
+        title = None
+        if source == "Reply":
+            title = {
+                "Knight fork": "Allowed a knight fork", "Fork": "Allowed a fork",
+                "Absolute pin": "Allowed a pin", "Relative pin": "Allowed a pin",
+                "Skewer": "Allowed a skewer", "Discovered attack": "Allowed a discovered attack",
+                "Discovered check": "Allowed a discovered attack", "Double check": "Allowed a discovered attack",
+            }.get(kind)
+            if kind == "Unanswered capture":
+                trial = board.copy(stack=False)
+                trial.push(move)
+                victim = chess.Move.from_uci(after["arrow"]).to_square
+                if not trial.is_attacked_by(white, victim):
+                    title = "Undefended piece available"
+        elif source == "Alternative" and kind in forks and not played_fork:
+            title = "Missed a fork"
+        if title and title not in seen:
+            yield title
+            seen.add(title)
+    for item in strategy_notes(board, move, before, after):
+        title = STRATEGY_PATTERNS.get(item["kind"])
+        if title and title not in seen:
+            yield title
+            seen.add(title)
+    for item in structure_notes(board, move):
+        title = None
+        if item["side"] == chess.COLOR_NAMES[white]:
+            title = STRUCTURE_PATTERNS.get(item["kind"])
+        elif item["kind"] == "Passed pawn":
+            title = "Opponent gained a passed pawn"
+        if title and title not in seen:
+            yield title
+            seen.add(title)
 
 
 def summarize(owner, rows):

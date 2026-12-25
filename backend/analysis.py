@@ -166,6 +166,49 @@ def register_reviews(app, db, profile):
             tasks.add_task(worker, key, path, pgn)
             return running[key]
 
+    @app.post("/api/review/compare")
+    def compare(url: str, ply: int, attempt: str | None = None):
+        from .comparison import deeper_comparison
+
+        key, pgn = target(url)
+        with Session(db) as session:
+            review = session.get(Review, key)
+            if not review or review.report["version"] != VERSION:
+                raise HTTPException(409, "Review this game first.")
+            if not 1 <= ply <= len(review.report["grades"]):
+                raise HTTPException(422, "Select a reviewed move.")
+        game = chess.pgn.read_game(io.StringIO(pgn))
+        board = game.board()
+        standard = board.fen() == chess.STARTING_FEN
+        for i, move in enumerate(game.mainline_moves(), 1):
+            if i == ply:
+                break
+            board.push(move)
+        else:
+            raise HTTPException(422, "Move unavailable.")
+        if attempt is not None:
+            try:
+                candidate = chess.Move.from_uci(attempt)
+            except ValueError:
+                raise HTTPException(422, "Choose a legal retry move.")
+            if not board.is_legal(candidate):
+                raise HTTPException(422, "Choose a legal retry move.")
+            move = candidate
+        path = executable()
+        if not path:
+            raise HTTPException(503, "Install Stockfish to search for more moves.")
+        with lock:
+            if running or batch.get("active") or training.get("active"):
+                raise HTTPException(409, "Stockfish is busy. Try again after the current analysis.")
+            running["comparison"] = dict(status="running", done=0)
+        try:
+            return deeper_comparison(path, board, move, standard)
+        except (chess.engine.EngineError, OSError, ValueError, TimeoutError):
+            raise HTTPException(503, "Stockfish could not finish the comparison. The saved review is unchanged.")
+        finally:
+            with lock:
+                running.pop("comparison", None)
+
     def user():
         settings = profile()
         if not settings:
