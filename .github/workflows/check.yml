@@ -86,7 +86,7 @@ jobs:
           path: downloads/
           if-no-files-found: error
   publish:
-    if: github.event_name == 'push' && github.ref == 'refs/tags/v0.12.0-beta.1' && github.repository == 'Ayushshekhar2004/Tempo'
+    if: github.event_name == 'push' && github.ref == 'refs/tags/v0.13.0-beta.1' && github.repository == 'Ayushshekhar2004/Tempo'
     needs: desktop
     runs-on: ubuntu-24.04
     permissions:
@@ -122,5 +122,5 @@ jobs:
         run: |
           cd downloads
           gh release create "$GITHUB_REF_NAME" --verify-tag --prerelease --draft \
-            --title "Tempo 0.12 beta 1" --notes-file ../docs/BETA.md Tempo-* SHA256SUMS SHA256SUMS.sigstore.json
+            --title "Tempo 0.13 beta 1" --notes-file ../docs/BETA.md Tempo-* SHA256SUMS SHA256SUMS.sigstore.json
           gh release edit "$GITHUB_REF_NAME" --draft=false --prerelease

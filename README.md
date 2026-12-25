@@ -27,7 +27,7 @@ bash start-linux.sh
 
 The launcher checks your Node version, installs dependencies in the project and builds the browser UI. Run `bash start-linux.sh` again to reopen it. Stop with Ctrl+C. Data and downloaded models stay in `~/.local/share/tempo-8b-preview` by default, separate from the desktop beta.
 
-For the experimental coach, choose **Qwen3 8B** in setup, select **Set up Qwen3** and save. Allow 15 GB free for installation. Use 4B if responses are slow. The 0.12.0-beta.1 installers only support 1.7B and 4B.
+For the experimental coach, choose **Qwen3 8B** in setup, select **Set up Qwen3** and save. Allow 15 GB free for installation. Use 4B if responses are slow. The 0.13 beta installers also include the 8B option.
 
 ### macOS and Windows
 
@@ -65,7 +65,7 @@ Tempo opens in your browser on a temporary loopback port. Stop the server with C
 2. Enter your public username and sync games. No password is needed. Start with a single standard game. Select a move to review it and compare the suggested continuation.
 3. Review several games and check **Insights** for patterns across games. Click an example to see what the engine found.
 4. Open **Training** and choose **Generate**. Tempo checks candidate positions a second time. Some games produce no puzzles. Generation runs on demand and shares the engine with reviews.
-5. In 0.12, click **Set up Qwen3** in settings to install optional local coaching, then save. Tempo defaults to private Ollama and requires explicit opt-in to use an external server. If needed, Tempo installs Ollama and downloads the model automatically after you click. The older 0.10 beta requires manual setup. See [local AI setup](docs/GUIDE.md#runtime).
+5. In 0.13, click **Set up Qwen3** in settings to install optional local coaching, then save. Tempo defaults to private Ollama and requires explicit opt-in to use an external server. If needed, Tempo installs Ollama and downloads the model automatically after you click. The older 0.10 beta requires manual setup. See [local AI setup](docs/GUIDE.md#runtime).
 
 ## How it works
 

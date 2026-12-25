@@ -37,7 +37,7 @@ Categories=Game;BoardGame;
     control = stage / "DEBIAN/control"
     control.parent.mkdir(mode=0o755)
     control.write_text("""Package: tempo-chess
-Version: 0.12.0~beta1
+Version: 0.13.0~beta1
 Architecture: amd64
 Maintainer: Tempo contributors <174605679+Ayushshekhar2004@users.noreply.github.com>
 Depends: libc6 (>= 2.39), libwebkit2gtk-4.1-0 (>= 2.40), libgtk-3-0t64
